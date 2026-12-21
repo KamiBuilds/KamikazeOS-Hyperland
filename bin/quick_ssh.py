@@ -20,6 +20,19 @@ def report(message):
             print(time.strftime("%Y-%m-%d %H:%M:%S"),message,file=log)
     except OSError:pass
 
+def palette():
+    import theme, re
+    try:t=theme.state()
+    except (KeyError,ValueError,OSError):return []
+    options=[]
+    for field,key in [('background','bg'),('foreground','fg'),('cursor','accent'),
+                      ('selection_background','surface'),('selection_foreground','fg'),
+                      ('color6','accent'),('color14','accent'),('color8','muted')]:
+        if re.fullmatch('#[a-fA-F0-9]{6}',t.get(key,'')):
+            options.extend(['-o',field+'='+t[key]])
+    return options
+
+
 def launch(args):
     if args and (len(args)!=6 or args[-1]!='ssh' or not args[0].isdigit() or args[1] not in ('qemu','lxc')):
         raise ValueError('Invalid SSH guest')
@@ -37,8 +50,8 @@ def launch(args):
                  '-o','remember_window_size=no','-o','initial_window_width=78c',
                  '-o','initial_window_height=22c','-o','background_opacity=0.90',
                  sys.executable,'-B',str(BASE/'bin/power.py'),*(args or ['ssh'])]
-            if config=='NONE':
-                cmd=[kitty,'--config','NONE',*cmd[cmd.index(sys.executable):]]
+            pos=cmd.index(sys.executable)
+            cmd[pos:pos]=palette()
             child=subprocess.Popen(cmd,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
                                    stderr=None,start_new_session=True)
             deadline=time.monotonic()+6

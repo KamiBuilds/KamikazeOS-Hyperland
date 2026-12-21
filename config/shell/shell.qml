@@ -380,7 +380,16 @@ Scope {
                         }
                         Lab {
                             visible:root.tab===4; Layout.fillWidth:true; info:root.cluster
+                            busy:powerJob.running
+                            feedback:root.powerMessage
                             onManage:guest=>{
+                                if(guest.length===6 && ["start","shutdown","reboot"].includes(guest[5])){
+                                    if(powerJob.running)return
+                                    root.powerMessage=""
+                                    powerJob.command=["python3","-B",root.base+"/bin/power.py","--dashboard"].concat(guest)
+                                    powerJob.running=true
+                                    return
+                                }
                                 root.opened=false
                                 if(guest[guest.length-1]==="ssh"){
                                     if(sshLauncher.running)return
@@ -525,6 +534,13 @@ Scope {
                 expiry.restart()
             }
         }
+    }
+    property string powerMessage:""
+    Timer { id:powerRefresh; interval:2500; onTriggered:if(!pve.running)pve.running=true }
+    Process {
+        id:powerJob
+        stdout:StdioCollector { onStreamFinished:root.powerMessage=text.trim() || "Check Proxmox Tasks before retrying." }
+        onExited:{ if(!pve.running)pve.running=true; powerRefresh.restart() }
     }
     Process { id:guestProc; onExited:pve.running=true }
     Process { id:setupPve; command:[root.base+"/bin/kami-kitty","lab","pve","setup"]; onExited:pve.running=true }

@@ -32,7 +32,7 @@ def store(keys):
 def send(c,g,action):
     if c!=pve.read():raise ValueError()
     if key(g) not in allowed() or g['kind'] not in ('qemu','lxc') or action not in actions(g):raise ValueError()
-    if not re.fullmatch('[a-zA-Z0-9._-]+',g['node']) or not str(g['vmid']).isdigit():raise ValueError()
+    if g['node'] in ('.','..') or not re.fullmatch('[a-zA-Z0-9._-]+',g['node']) or not str(g['vmid']).isdigit():raise ValueError()
     fresh=pve.fetch(c)
     if not any(key(x)==key(g) and x['node']==g['node'] and action in actions(x) for x in fresh.get('guests',[])):raise ValueError()
     host,port=pve.endpoint(c['url'])
@@ -89,10 +89,90 @@ def ssh_prompt(g=None):
     status=subprocess.call(ssh_command(host))
     if status:raise ValueError('SSH exited with status '+str(status)+'. Check the message above.')
 
-def main():
+def ssh_menu():
     import prompt_ui as ui
-    args=sys.argv[1:]
-    if args==['ssh']:return ssh_prompt()
+    import ssh_hosts
+    ui.header('QUICK SSH')
+    if not sys.stdin.isatty() and os.environ.get('KAMI_SSH_READY'):
+        raise ValueError('Kitty did not allocate a terminal.')
+    marker=os.environ.pop('KAMI_SSH_READY','')
+    if marker:
+        os.environ.pop('FONTCONFIG_FILE',None)
+        try:
+            with open(marker,'x'):pass
+        except FileNotFoundError:pass
+    print('  Guest ID, saved name or user@host[:port]')
+    print('  /import   import guests     /edit ID   change destination')
+    print('  Ctrl+C    clear prompt      /quit      close Kitty')
+    while True:
+        try:
+            value=ui.ask('SSH')
+            if not value:continue
+            if value in ('/quit','exit','quit'):return
+            if value=='/import':
+                print(main(['sync']))
+                continue
+            edit=re.fullmatch(r'/edit ([0-9]+)',value)
+            if edit:value=edit[1]
+            if not valid(value):raise ValueError('Use a guest number, name or user@host[:port].')
+            host=ssh_hosts.resolve(value,targets())
+            if edit or (value.isdigit() and host==value):
+                # Never pass an unknown numeric ID to OpenSSH as an IPv4 address.
+                c=pve.read()
+                if 'error' in c:raise ValueError('Connect Proxmox in Setup first.')
+                result=pve.check(c)
+                guest=next((x for x in result.get('guests',[]) if str(x['vmid'])==value),None)
+                if not guest:raise ValueError(result.get('error') or 'Unknown guest ID.')
+                if edit:
+                    print(ssh_hosts.sync(c,[guest]))
+                    continue
+                print('  No saved address for '+ui.clean(guest['name'])+'. Review the target first.')
+                print(ssh_hosts.sync(c,[guest]))
+                host=ssh_hosts.resolve(value,targets())
+                if host==value:continue
+                if guest['status']!='running':
+                    print('  Guest is stopped. Start it from the dashboard.')
+                    continue
+            if host.split('@')[-1].split(':')[0].isdigit():
+                raise ValueError('Enter a saved guest ID or a complete address.')
+            command=ssh_command(host)
+            print('  Connecting to '+host+'…',flush=True)
+            # OpenSSH owns the interactive tty. An interrupt during login must
+            # never kill the launcher or leave a second reader on the tty.
+            with subprocess.Popen(command) as child:
+                while True:
+                    try:
+                        status=child.wait()
+                        break
+                    except KeyboardInterrupt:
+                        continue
+            print('  Disconnected.' if not status else '  SSH exited with status '+str(status))
+        except KeyboardInterrupt:
+            print('\n  Cleared. Use /quit to close.')
+        except EOFError:return
+        except (ValueError,OSError) as exc:print('  '+ui.clean(str(exc))[:180])
+
+
+def dashboard_power(args):
+    if len(args)!=6:raise ValueError('Invalid action.')
+    vmid,kind,name,node,status,action=args
+    g=dict(vmid=vmid,kind=kind,name=name,node=node,status=status)
+    c=pve.read()
+    if 'error' in c or action not in ('start','shutdown','reboot'):
+        raise ValueError('Check Proxmox setup and guest state.')
+    try:code=send(c,g,action)
+    except ValueError:raise ValueError('Guest or permissions changed. Refresh and check Manage power.') from None
+    except (OSError,http.client.HTTPException):
+        raise ValueError('No response. Check Proxmox Tasks before retrying.') from None
+    if code==403:raise ValueError('Permission denied. Check VM.PowerMgmt for the user and token.')
+    if code!=200:raise ValueError('Proxmox rejected the request (HTTP '+str(code)+').')
+    return 'Guest '+vmid+' · '+action+' requested. Check Tasks for completion.'
+
+
+def main(args=None):
+    import prompt_ui as ui
+    if args is None:args=sys.argv[1:]
+    if args==['ssh']:return ssh_menu()
     if len(args)==6 and args[-1]=='ssh':
         if not args[0].isdigit() or args[1] not in ('lxc','qemu'):raise ValueError('Invalid guest.')
         return ssh_prompt(dict(zip(('vmid','kind','name','node','status'),args[:5])))
@@ -142,4 +222,9 @@ def main():
 
 if __name__=='__main__':
     import prompt_ui
-    sys.exit(prompt_ui.run(main))
+    if sys.argv[1:2]==['--dashboard']:
+        try:print(dashboard_power(sys.argv[2:]))
+        except (ValueError,OSError) as exc:
+            print(str(exc) or 'Refresh and try again.')
+            sys.exit(1)
+    else:sys.exit(prompt_ui.run(main))

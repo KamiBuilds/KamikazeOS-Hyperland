@@ -34,6 +34,18 @@ while '❯'.encode() not in data:
     data+=os.read(fd,4096)
 (base/'prompt').write_bytes(data)
 os.write(fd,b'kami@guest.test'+bytes([10]))
+if 'ssh'==sys.argv[-1] and 'SIM_FAIL' not in os.environ:
+    data=b''
+    while '❯'.encode() not in data:
+        if not select.select([fd],[],[],3)[0]:sys.exit(3)
+        data+=os.read(fd,4096)
+    os.write(fd,bytes([3]))
+    data=b''
+    while 'Cleared'.encode() not in data:
+        if not select.select([fd],[],[],3)[0]:sys.exit(4)
+        data+=os.read(fd,4096)
+    (base/'ctrl-ok').touch()
+    os.write(fd,b'/quit'+bytes([10]))
 os.waitpid(pid,0)
 """)
             ssh=base/'ssh'
@@ -46,5 +58,6 @@ os.waitpid(pid,0)
                 self.assertIn('QUICK SSH',(base/'prompt').read_text())
                 self.assertEqual((base/'target').read_text().splitlines(),['-o','StrictHostKeyChecking=ask','--','kami@guest.test'])
                 (base/'target').unlink()
+            self.assertTrue((base/'ctrl-ok').exists())
             self.assertNotIn('guest.test',(base/'kamikazeos/ssh-launch.log').read_text())
             self.assertEqual((base/'configs').read_text().splitlines()[-1],'NONE')
