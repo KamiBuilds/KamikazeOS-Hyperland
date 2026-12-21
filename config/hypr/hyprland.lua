@@ -9,8 +9,8 @@ hl.config({
   animations={enabled=true},
   input={kb_layout="us",follow_mouse=1,touchpad={natural_scroll=true}}
 })
-hl.animation({leaf="windows",enabled=true,speed=4,curve="default",style="popin 85%"})
-hl.animation({leaf="workspaces",enabled=true,speed=5,curve="default",style="slidefade 25%"})
+hl.animation({leaf="windows",enabled=true,speed=4,bezier="default",style="popin 85%"})
+hl.animation({leaf="workspaces",enabled=true,speed=5,bezier="default",style="slidefade 25%"})
 hl.layer_rule({match={namespace="kamikaze-bar"},blur=true,ignore_alpha=0.15})
 hl.layer_rule({match={namespace="kamikaze-control"},blur=true,ignore_alpha=0.15,animation="slide top"})
 hl.on("hyprland.start", function()

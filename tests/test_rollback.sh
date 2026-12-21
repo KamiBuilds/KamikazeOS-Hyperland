@@ -17,7 +17,7 @@ unset HYPRLAND_INSTANCE_SIGNATURE
 printf 'original legacy\n' > "$HOME/.config/hypr/hyprland.conf"
 printf 'original kitty\n' > "$HOME/.config/kitty-test"
 bash "$t/project/install.sh" --configs-only
-test -f "$HOME/.config/hypr/hyprland.lua"
+test "$(grep -c 'curve="default"' "$HOME/.config/hypr/hyprland.lua")" = 2
 test ! -e "$HOME/.config/hypr/hyprland.conf"
 test -f "$HOME/.config/kamikazeos/shell/shell.qml"
 bash "$t/project/install.sh" --rollback
@@ -25,4 +25,11 @@ grep -qx 'original legacy' "$HOME/.config/hypr/hyprland.conf"
 grep -qx 'original kitty' "$HOME/.config/kitty-test"
 test ! -e "$HOME/.config/hypr/hyprland.lua"
 test ! -e "$HOME/.config/kamikazeos"
+sed -i 's/0.55.4/0.57.2/' "$t/fake/rpm"
+bash "$t/project/install.sh" --configs-only
+for conf in "$HOME/.config/"{hypr,kamikazeos/hypr}/hyprland.lua; do
+  test "$(grep -c '^hl[.]animation(.*bezier="default"' "$conf")" = 2
+done
+bash "$t/project/install.sh" --rollback
+grep -qx 'original legacy' "$HOME/.config/hypr/hyprland.conf"
 echo "Mock installation and rollback passed."

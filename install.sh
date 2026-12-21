@@ -88,6 +88,10 @@ for p in "${paths[@]}"; do
 done
 mv "$stage/kamikazeos" "$cfg/kamikazeos"; installed+=("kamikazeos")
 cp "$src/config/hypr/$chosen" "$cfg/hypr/$chosen"; installed+=("hypr/$chosen")
+# Hyprland 0.55 and 0.56 use the earlier animation key.
+if [[ "$format" == lua ]] && ((minor<57)); then
+  sed -i '/^hl[.]animation(/s/bezier="default"/curve="default"/' "$cfg/hypr/$chosen" "$cfg/kamikazeos/hypr/$chosen"
+fi
 # Hyprland 0.53 introduced new named/inline legacy layer rules.
 if [[ "$format" == legacy ]] && ((minor>=53)); then
   sed -i '/^layerrule = /d' "$cfg/hypr/$chosen"
