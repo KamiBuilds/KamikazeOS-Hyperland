@@ -38,9 +38,54 @@ def send(c,g,action):
         r=conn.getresponse()
         return r.status
     finally:conn.close()
+def ssh_prompt(g=None):
+    import prompt_ui as ui
+    ui.header('QUICK SSH')
+    if not sys.stdin.isatty() and os.environ.get('KAMI_SSH_READY'):
+        raise ValueError('Kitty did not allocate a terminal.')
+    if g:
+        print('  '+ui.clean('{kind}  {vmid}  ·  {name}  /  {node}'.format(**g))+'\n')
+    print('  Enter an SSH alias, hostname, IP or user@host.')
+    print('  Ctrl+C cancels.'+('  Enter reuses a saved address.  - forgets it.' if g else '')+'\n')
+    # No cluster request or power permission is needed to start OpenSSH.
+    c=pve.read() if g else {}
+    remember=g is not None and 'error' not in c
+    ident=target_id(g) if remember else None
+    default=targets().get(ident,'') if remember else ''
+    marker=os.environ.pop('KAMI_SSH_READY','')
+    if marker:
+        os.environ.pop('FONTCONFIG_FILE',None)
+        try:
+            with open(marker,'x'):pass
+        except FileNotFoundError:pass  # slow startup after launcher timeout
+    while True:
+        host=ui.ask('SSH',default)
+        if host=='-' and remember:
+            if c!=pve.read():raise ValueError('Settings changed.')
+            data=targets()
+            data.pop(ident,None)
+            ui.write(TARGETS,data)
+            return 'SSH target removed'
+        if valid(host):break
+        print('  Use an alias or user@host. Configure the port in ~/.ssh/config.')
+    if remember:
+        if c!=pve.read():raise ValueError('Settings changed.')
+        data=targets()
+        data[ident]=host
+        ui.write(TARGETS,data)
+    if g and g['status']!='running':
+        return 'Target saved. Start the guest to connect.' if remember else 'Guest is stopped.'
+    print('  Connecting to '+host+'…\n',flush=True)
+    status=subprocess.call(ssh_command(host))
+    if status:raise ValueError('SSH exited with status '+str(status)+'. Check the message above.')
+
 def main():
     import prompt_ui as ui
     args=sys.argv[1:]
+    if args==['ssh']:return ssh_prompt()
+    if len(args)==6 and args[-1]=='ssh':
+        if not args[0].isdigit() or args[1] not in ('lxc','qemu'):raise ValueError('Invalid guest.')
+        return ssh_prompt(dict(zip(('vmid','kind','name','node','status'),args[:5])))
     ui.header('PROXMOX   /   '+('POWER ACCESS' if args==['choose'] else 'GUEST'))
     c=pve.read()
     if 'error' in c:raise ValueError('Connect through Proxmox Setup first.')
@@ -68,26 +113,7 @@ def main():
         raise ValueError('Guest changed. Refresh the list and try again.')
     print('  '+ui.clean('{kind}  {vmid}  ·  {name}  /  {node}  ·  {status}'.format(**g))+'\n')
     op=args[5] if len(args)==6 else 'ssh'
-    if op=='ssh':
-        data=targets()
-        ident=target_id(g)
-        print('  SSH alias or user@host    ·    - to forget')
-        print('  Enter accepts the target. Ctrl+C cancels.\n')
-        host=ui.ask('SSH',data.get(ident,''))
-        if not host:return
-        if c!=pve.read():raise ValueError('Settings changed.')
-        if host=='-':
-            data.pop(ident,None)
-            ui.write(TARGETS,data)
-            return 'SSH target removed'
-        if not valid(host):raise ValueError('Use an SSH alias or user@host. Set ports in ~/.ssh/config.')
-        data[ident]=host
-        ui.write(TARGETS,data)
-        if g['status']!='running':return 'Target saved. Start the guest to connect.'
-        print('  Connecting to '+host+'…\n',flush=True)
-        status=subprocess.call(ssh_command(host))
-        if status==255:raise ValueError('SSH failed. Check the message above.')
-        return
+    if op=='ssh':return ssh_prompt(g)
     if key(g) not in allowed() or op not in actions(g):
         raise ValueError('Action unavailable. Check guest state and Manage power.')
     warnings={'start':'Start this guest','shutdown':'Request a graceful shutdown',

@@ -24,7 +24,11 @@ Monitoring alone needs only audit privileges. For actions, create a custom Proxm
 
 ## SSH in Kitty
 
-In Proxmox, expand a visible running guest and click SSH. Enter a trusted SSH alias or user@hostname and press Enter to connect in the same Kitty window. The target is remembered for that guest. Press Enter to reuse it, enter a different address to change it or type `-` to forget it. A stopped guest allows target setup only. Changing the Proxmox URL or token ID clears selections and SSH targets.
+**Quick SSH** at the top of the Proxmox tab opens a prompt without an API connection. Type a hostname, IP address, SSH alias or `user@host`. A bare hostname uses your OpenSSH configuration or your local username. This shortcut does not store a destination.
+
+For a remembered target, expand a running guest and click **SSH ↗**. Enter a trusted SSH alias or user@hostname and press Enter to connect in the same Kitty window. The target is remembered for that guest. Press Enter to reuse it, enter a different address to change it or type `-` to forget it. A stopped guest allows target setup only. Changing the Proxmox URL or token ID clears selections and SSH targets.
+
+To diagnose a missing terminal, run `~/.config/kamikazeos/bin/control ssh` from Kitty. The launcher checks for a terminal, retries with Kitty defaults on early exit, and records startup status in `~/.local/state/kamikazeos/ssh-launch.log`. To use the prompt directly in the current terminal, run `python3 ~/.config/kamikazeos/bin/power.py ssh`.
 
 The guest needs a reachable SSH server over LAN or VPN and an account you can log into. Use your own login and verify the host fingerprint on first connection. SSH uses OpenSSH credentials independently of the Proxmox token. An optional example in ~/.ssh/config follows. Replace the sample address and account before use. Then enter gitea-lab in the panel.
 

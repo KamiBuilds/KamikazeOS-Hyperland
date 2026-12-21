@@ -110,6 +110,8 @@ For playback elsewhere with the laptop client closed, select **Connect**, pick a
 
 Both desktops use the same local authorization. A normal update, login or session change requires no setup. Check with `python3 ~/.config/kamikazeos/bin/spotify.py status` without launching a browser. The helper refreshes access automatically. Only use `authorize-devices` for an older search-only grant if Connect reports missing permissions. Spotify [requires renewed authorization after six months](https://developer.spotify.com/blog/2026-06-18-refresh-token-expiration) or if access is revoked. Run `connect` in that case to reuse the saved Client ID.
 
+**Proxmox → Quick SSH** opens Kitty immediately, without a cluster request. Enter an alias, IP or `user@host`. Use a guest’s **SSH ↗** button to remember its destination. [SSH troubleshooting](docs/CONNECTIONS.md#ssh-in-kitty).
+
 Proxmox uses the same saved API token in both desktops. Open **Proxmox → Setup** in the dashboard. A floating Kitty prompt tests and saves the connection. Press Ctrl+C to cancel. Guest SSH opens in the same prompt and remembers only the destination. Enter accepts a saved alias or host. Type `-` to forget it. Keep the secret blank on later edits to reuse it for the same URL, token ID and CA. Changes to those fields require entering the secret. SSH and guest power confirmations stay separate.
 
 [PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow) uses no client secret. Tokens are stored in plaintext in an owner-only file at `~/.config/kamikaze-spotify/session.json`. Keep it private. Run `python3 ~/.config/kamikazeos/bin/spotify.py disconnect` to remove it and revoke the app in Spotify account settings. Uninstalling a desktop leaves the connection intact.

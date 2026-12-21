@@ -3,6 +3,7 @@ set -eu
 base="${XDG_CONFIG_HOME:-$HOME/.config}/kamikazeos"
 case "${1:-}" in
  terminal|fetch|storage|gpu|monitor) exec "$base/bin/kami-kitty" "$1" ;;
+ ssh) exec python3 -B "$base/bin/quick_ssh.py" ;;
  navigate) exec quickshell -p "$base/shell/shell.qml" ipc call dashboard navigate ;;
  dashboard) exec quickshell -p "$base/shell/shell.qml" ipc call dashboard toggle ;;
  walls) quickshell -p "$base/shell/shell.qml" ipc call dashboard walls || exec python3 "$base/bin/gallery.py" ;;
@@ -34,5 +35,5 @@ case "${1:-}" in
    if [[ $(cat "$base/config-format") == lua ]]; then
      exec hyprctl eval "hl.dispatch(hl.dsp.focus({workspace=\"$2\"}))"
    else exec hyprctl dispatch workspace "$2"; fi ;;
- *) echo "terminal | fetch | storage | monitor | gpu | dashboard | launcher | screenshot | lock | game | workspace N"; exit 1 ;;
+ *) echo "terminal | ssh | fetch | storage | monitor | gpu | dashboard | launcher | screenshot | lock | game | workspace N"; exit 1 ;;
 esac

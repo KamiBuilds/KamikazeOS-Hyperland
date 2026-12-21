@@ -10,6 +10,7 @@ ColumnLayout {
     spacing:12
     RowLayout {
         Text { text:"Cluster"; color:Theme.fg; font.pixelSize:18; font.bold:true; Layout.fillWidth:true }
+        Pill { label:"Quick SSH"; selected:true; onClicked:lab.manage(["ssh"]) }
         Pill { label:"Setup"; onClicked:lab.setup() }
         Pill { label:"Refresh"; onClicked:lab.refresh() }
     }

@@ -380,8 +380,13 @@ Scope {
                             visible:root.tab===4; Layout.fillWidth:true; info:root.cluster
                             onManage:guest=>{
                                 root.opened=false
+                                if(guest[guest.length-1]==="ssh"){
+                                    if(sshLauncher.running)return
+                                    sshLauncher.command=["python3","-B",root.base+"/bin/quick_ssh.py"].concat(guest.length===1?[]:guest)
+                                    sshLauncher.running=true
+                                    return
+                                }
                                 const cmd=[root.base+"/bin/kami-kitty","lab","power"].concat(guest)
-                                if(guest[5]==="ssh"){Quickshell.execDetached(cmd);return}
                                 if(!guestProc.running){guestProc.command=cmd;guestProc.running=true}
                             }
                             onRefresh:pve.running=true
@@ -510,6 +515,15 @@ Scope {
         stdout:StdioCollector { onStreamFinished:{try {root.cluster=JSON.parse(text)} catch(e){root.cluster={error:"Request timed out"}}} }
     }
     Timer { interval:30000; repeat:true; running:true; onTriggered:pve.running=true }
+    Process {
+        id:sshLauncher
+        onExited:(code,status)=>{
+            if(code!==0){
+                root.toastMessage="SSH failed · Check ssh-launch.log"
+                expiry.restart()
+            }
+        }
+    }
     Process { id:guestProc; onExited:pve.running=true }
     Process { id:setupPve; command:[root.base+"/bin/kami-kitty","lab","pve","setup"]; onExited:pve.running=true }
     Variants {
