@@ -1,1 +1,15 @@
 singleton Theme 1.0 Theme.qml
+Carousel 1.0 Carousel.qml
+Desktop 1.0 Desktop.qml
+Lab 1.0 Lab.qml
+Meter 1.0 Meter.qml
+MusicCard 1.0 MusicCard.qml
+Pill 1.0 Pill.qml
+QuickControls 1.0 QuickControls.qml
+Rail 1.0 Rail.qml
+SectionStrip 1.0 SectionStrip.qml
+Sweep 1.0 Sweep.qml
+Tape 1.0 Tape.qml
+ToggleRow 1.0 ToggleRow.qml
+VolumeSlider 1.0 VolumeSlider.qml
+VpnPanel 1.0 VpnPanel.qml

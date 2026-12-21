@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-Scope {
+Singleton {
     id: t
     readonly property string base: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/kamikazeos"
     property var palette: ({id:"midnight",label:"Midnight",accent:"#7ae0d8",bg:"#0b111c",panel:"#101a28",surface:"#1c2a3a",border:"#40596e",fg:"#dce8f4",muted:"#a8bbce",on:"#0b111c",available:[]})

@@ -90,7 +90,7 @@ ColumnLayout {
                 visible:v.options
                 Pill {visible:!!v.info.cli;label:"Gateway";onClicked:v.execute(["setup"])}
                 Pill {visible:!!v.info.gui;label:"Cisco app ↗";onClicked:v.execute(["client"])}
-                Pill {visible:v.info.cli&&v.info.status==="Unknown";label:"Disconnect";onClicked:v.execute(["disconnect"])}
+                Pill {visible:!!v.info.cli&&v.info.status==="Unknown";label:"Disconnect";onClicked:v.execute(["disconnect"])}
                 Text {visible:!v.info.cli&&!v.info.gui;text:"Check your Cisco installation.";color:Theme.fg}
             }
             Text {visible:!!v.notice; text:v.notice; Layout.fillWidth:true; wrapMode:Text.Wrap;color:Theme.fg;font.pixelSize:12}
