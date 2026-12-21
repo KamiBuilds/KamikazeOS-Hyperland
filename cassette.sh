@@ -54,7 +54,15 @@ cache_path = "$base/auth"
 CONFIG
 if [[ ! -s $base/auth/oauth/credentials.json || ${1:-} == login ]]; then
     echo 'Sign into the Premium account used by the cassette. Open the link printed by Spotifyd.'
-    "$binary" --config-path "$config" authenticate
+    # Spotifyd 0.4.2 rejects top-level arguments before a subcommand.
+    # Make the service config discoverable only for this authentication process.
+    mkdir -p "$base/login-config/spotifyd"
+    cp "$config" "$base/login-config/spotifyd/spotifyd.conf"
+    XDG_CONFIG_HOME="$base/login-config" "$binary" authenticate
+    if [[ ! -s $base/auth/oauth/credentials.json ]]; then
+        echo 'Spotifyd did not save its login in the expected cache. Service setup paused.'
+        exit 1
+    fi
 fi
 cat > "$service" <<UNIT
 # Managed by KamikazeOS cassette.sh
