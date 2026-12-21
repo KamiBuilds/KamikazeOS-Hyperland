@@ -1,6 +1,7 @@
 """Spotify catalog search via PKCE and playback via MPRIS or Spotify Connect."""
 import base64
 import hashlib
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -19,11 +20,18 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 ROOT = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home()/".config")/"kamikaze-spotify"
 CACHE = ROOT/"session.json"
 REDIRECT = "http://127.0.0.1:8765/callback"
+SCOPES = "user-read-playback-state user-modify-playback-state"
 ACCOUNT = "https://accounts.spotify.com"
 SETUP = "Connect Spotify once with the README setup command, or paste a Spotify track link."
 TRACK = re.compile(r"(?:spotify:track:|https://open\.spotify\.com/(?:intl-[a-zA-Z-]+/)?track/)([a-zA-Z0-9]{22})/?(?:[?#].*)?")
 
 class Notice(Exception):
+    pass
+
+class Denied(Notice):
+    pass
+
+class Expired(Notice):
     pass
 
 def fetch(endpoint, form=None, token=None):
@@ -34,13 +42,20 @@ def fetch(endpoint, form=None, token=None):
         with urllib.request.urlopen(request, timeout=9) as response:
             return json.load(response)
     except urllib.error.HTTPError as error:
+        if error.code==400 and form and form.get("grant_type")=="refresh_token":
+            try:
+                expired=json.loads(error.read(4096)).get("error")=="invalid_grant"
+            except (ValueError,AttributeError):
+                expired=False
+            if expired:
+                raise Expired("Spotify authorization expired or revoked. Run spotify.py connect.") from None
         raise Notice({400: "Check the app settings and reconnect Spotify.",
                       401: SETUP, 403: "Spotify denied access. Check app and account permissions.",
                       429: "Spotify rate limit. Try again later."}.get(error.code, "Spotify service unavailable.")) from None
 
-def exchange(client, form, previous=None):
+def exchange(client, form, previous=None, scopes=""):
     response = fetch(ACCOUNT+"/api/token", dict(form, client_id=client))
-    session = dict(client=client, access=response["access_token"],
+    session = dict(client=client, scope=response.get("scope",scopes), access=response["access_token"],
                    refresh=response.get("refresh_token") or previous,
                    expires=time.time()+int(response["expires_in"])-60)
     if not session["refresh"]:
@@ -54,11 +69,14 @@ def exchange(client, form, previous=None):
 def access():
     if not CACHE.is_file():
         raise Notice(SETUP)
-    session = json.loads(CACHE.read_text())
-    if session["expires"] > time.time():
-        return session["access"]
-    return exchange(session["client"], dict(grant_type="refresh_token",
-                    refresh_token=session["refresh"]), session["refresh"])
+    # Both desktops can refresh the same session. Re-read after acquiring the lock.
+    with (ROOT/".refresh.lock").open("a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        session = json.loads(CACHE.read_text())
+        if session["expires"] > time.time():
+            return session["access"]
+        return exchange(session["client"], dict(grant_type="refresh_token",
+                        refresh_token=session["refresh"]), session["refresh"],session.get("scope",""))
 
 def connect(client):
     if not re.fullmatch("[a-zA-Z0-9]{16,64}", client):
@@ -66,7 +84,7 @@ def connect(client):
     state, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(64)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     link = ACCOUNT+"/authorize?"+url.urlencode(dict(client_id=client, response_type="code",
-            scope="user-read-playback-state user-modify-playback-state",
+            scope=SCOPES,
             redirect_uri=REDIRECT, state=state, code_challenge_method="S256", code_challenge=challenge))
     result = {}
     class Callback(BaseHTTPRequestHandler):
@@ -93,7 +111,7 @@ def connect(client):
     if not result.get("code"):
         raise Notice("Login cancelled or timed out.")
     exchange(client,dict(grant_type="authorization_code",code=result["code"],
-                        code_verifier=verifier,redirect_uri=REDIRECT))
+                        code_verifier=verifier,redirect_uri=REDIRECT),scopes=SCOPES)
     return {"message":"Spotify connected for both editions."}
 
 def search(query):
@@ -123,7 +141,9 @@ def player_api(path, body=None):
         with urllib.request.urlopen(req,timeout=9) as response:
             return json.load(response) if body is None else {}
     except urllib.error.HTTPError as error:
-        raise Notice({401: SETUP, 403:"Check Premium and run spotify.py connect again for device access.",
+        if error.code==403:
+            raise Denied("Check Premium. For missing access use spotify.py authorize-devices once.") from None
+        raise Notice({401: SETUP,
                       404:"Device unavailable. Refresh Connect and choose again.",
                       429:"Spotify rate limit. Try again later."}.get(error.code,"Spotify Connect unavailable.")) from None
 
@@ -174,7 +194,22 @@ def main(args):
     if args==["disconnect"]:
         CACHE.unlink(missing_ok=True)
         return {"message":"Local Spotify credentials removed."}
-    if args==["connect"]:
+    if args in (["connect"],["authorize-devices"],["status"]):
+        if CACHE.is_file():
+            saved=json.loads(CACHE.read_text())
+            try:
+                access()
+            except Expired:
+                if args==["status"]: raise
+                return connect(saved["client"])
+            if args==["authorize-devices"] and not set(SCOPES.split()).issubset(saved.get("scope","").split()):
+                # Older versions did not record scopes. Check first to avoid unnecessary consent.
+                try:
+                    devices()
+                except Denied:
+                    return connect(saved["client"])
+            return {"message":"Spotify session saved for both desktops."}
+        if args==["status"]: raise Notice(SETUP)
         return connect(input("Spotify Client ID: ").strip())
     if args in (["devices"],["devices",""]):
         return devices()

@@ -87,11 +87,19 @@ hyprland hyprlock hyprshutdown quickshell kitty zsh python3 fuzzel swaybg mako g
 
 Use `bash install.sh --configs-only` if dependencies are already present. Install Firefox, Packet Tracer, Spotify and Cisco Secure Client separately for those integrations. GPU drivers stay unchanged. [Connect your lab](docs/CONNECTIONS.md) for verified HTTPS monitoring and optional per-guest power controls.
 
+## Switching between Hyprland and KDE
+
+Update both installations with `bash update-desktop.sh` in each checkout. Use the same Linux user. Enable the Plasma edition once with `~/.local/bin/kami enable` in Plasma Wayland. The next session picks up the last KamikazeOS carousel selection and palette, including imported images. Native wallpaper settings outside the carousel are independent. The shared selection lives in `~/.config/kamikaze-shared/wallpaper.json`. Plasma keeps its original wallpaper for `kami restore`.
+
+**Login screen (optional, machine-wide).** After choosing an image, run `bash login-wallpaper.sh check`, then `bash login-wallpaper.sh enable` from either checkout as your regular user. This needs administrator approval once and publishes a JPEG of each selected picture for everyone who can see the machine, including before sign-in. Supports Plasma Login with the Image plugin and SDDM with the installed Kamikaze Afterglow theme. The helper updates the file on disk. A cached greeter may only refresh at the next boot. Run `bash login-wallpaper.sh disable` before uninstalling or changing the display manager. Never restart the display manager during a working session.
+
+**Audio.** Click the speaker beside any output slider to toggle that device. The highlighted speaker without waves means muted. Volume is preserved.
+
 ## Spotify cassette
 
 Open **Dashboard → Media**. Click the cassette, paste a full Spotify track link or a `spotify:track:` URI, press Enter and click the result to play it locally. Escape closes search. Playback uses playerctl and targets Spotify only. The tape title follows the actual player. Choosing a track starts an installed Spotify desktop app on demand (native or Flatpak). Sign in once first.
 
-For playback elsewhere with the laptop client closed, run the connection step below again to grant device and playback access. Select **Connect**, pick a Premium Spotify device, then click a track. The output resets to Laptop when you close search. Transport and volume stay local.
+For playback elsewhere with the laptop client closed, select **Connect**, pick a Premium Spotify device, then click a track. The output resets to Laptop when you close search. Transport and volume stay local.
 
 ### Enable title and artist search
 
@@ -100,7 +108,11 @@ For playback elsewhere with the laptop client closed, run the connection step be
 3. After installation run `python3 ~/.config/kamikazeos/bin/spotify.py connect`. Enter the **Client ID** only. Approve access in your browser within 150 seconds.
 4. Type a song or artist in the cassette and press Enter. Choose one of up to five results. Search terms go to Spotify on submission.
 
-Both desktops share the local connection. [PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow) uses no client secret. Tokens are stored in plaintext in an owner-only file at `~/.config/kamikaze-spotify/session.json`. Keep it private. Run `python3 ~/.config/kamikazeos/bin/spotify.py disconnect` to remove it and revoke the app in Spotify account settings. Uninstalling a desktop leaves the connection intact.
+Both desktops use the same local authorization. A normal update, login or session change requires no setup. Check with `python3 ~/.config/kamikazeos/bin/spotify.py status` without launching a browser. The helper refreshes access automatically. Only use `authorize-devices` for an older search-only grant if Connect reports missing permissions. Spotify [requires renewed authorization after six months](https://developer.spotify.com/blog/2026-06-18-refresh-token-expiration) or if access is revoked. Run `connect` in that case to reuse the saved Client ID.
+
+Proxmox uses the same saved API token in both desktops. Set it up once in **Proxmox → Setup → Test and save**. Keep the secret blank on later edits to reuse it for the same URL, token ID and CA. Changes to those fields require entering the secret. SSH and guest power confirmations stay separate.
+
+[PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow) uses no client secret. Tokens are stored in plaintext in an owner-only file at `~/.config/kamikaze-spotify/session.json`. Keep it private. Run `python3 ~/.config/kamikazeos/bin/spotify.py disconnect` to remove it and revoke the app in Spotify account settings. Uninstalling a desktop leaves the connection intact.
 
 ## Files and Packet Tracer
 

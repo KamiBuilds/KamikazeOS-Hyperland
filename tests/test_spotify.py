@@ -74,5 +74,5 @@ class Cassette(unittest.TestCase):
             self.assertEqual(req.full_url,"https://api.spotify.com/v1/me/player/play?device_id=b%26c")
             self.assertEqual(s.json.loads(req.data),{"uris":["spotify:track:"+ID]})
             api.side_effect=s.urllib.error.HTTPError("",403,"denied",{},None)
-            with self.assertRaisesRegex(s.Notice,"connect again"):
+            with self.assertRaisesRegex(s.Notice,"authorize-devices"):
                 s.devices()

@@ -42,6 +42,12 @@ def check(c):
     try:return fetch(c)
     except ssl.SSLCertVerificationError:return {'error':'Check the CA and certificate hostname'}
     except Exception:return {'error':'Cannot reach Proxmox or read its response'}
+def with_saved_secret(old,values):
+    # A blank entry can only reuse a token for the exact same server, identity and trust settings.
+    if not values.get("secret") and all(old.get(f,"")==values.get(f,"") for f in ("url","id","ca")):
+        return dict(values,secret=old.get("secret",""))
+    return values
+
 def setup():
     import tkinter as tk
     from tkinter import ttk,filedialog,messagebox
@@ -50,7 +56,8 @@ def setup():
     ttk.Button(w,text='× Close',command=w.destroy).pack(anchor='e',padx=12,pady=8)
     f=ttk.Frame(w,padding=24);f.pack()
     old=read();fields={}
-    for i,(k,label,hint) in enumerate([('url','HTTPS server','https://pve.example.net:8006'),('id','Token ID','kami@pve!desktop'),('secret','Token secret','Stored locally with owner-only permissions'),('ca','Optional CA certificate','Leave blank for system trust')]):
+    hint_secret='Leave blank to keep saved secret for unchanged server, ID and CA' if old.get('secret') else 'Stored locally with owner-only permissions'
+    for i,(k,label,hint) in enumerate([('url','HTTPS server','https://pve.example.net:8006'),('id','Token ID','kami@pve!desktop'),('secret','Token secret',hint_secret),('ca','Optional CA certificate','Leave blank for system trust')]):
         ttk.Label(f,text=label).grid(row=i*3,column=0,sticky='w')
         e=ttk.Entry(f,width=48,show='*' if k=='secret' else '');e.grid(row=i*3+1,column=0);fields[k]=e
         if k!='secret':e.insert(0,old.get(k,''))
@@ -59,7 +66,7 @@ def setup():
         p=filedialog.askopenfilename()
         if p:fields['ca'].delete(0,'end');fields['ca'].insert(0,p)
     def save():
-        c={k:e.get().strip() for k,e in fields.items()}
+        c=with_saved_secret(old,{k:e.get().strip() for k,e in fields.items()})
         if not c['secret'] or '!' not in c['id']:return messagebox.showerror('Setup','Enter the full token ID and secret.')
         result=check(c)
         if result['error']:return messagebox.showerror('Connection test',result['error'])

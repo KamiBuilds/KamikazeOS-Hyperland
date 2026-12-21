@@ -7,13 +7,14 @@ state="${XDG_STATE_HOME:-$HOME/.local/state}/kamikazeos"
 mkdir -p "$state"
 backup=$(mktemp -d "$state/before-cleanup.XXXXXXXX")
 echo "Backup: $backup"
-for file in bin/{blue,metrics,pve,power,fetch-layout,weather,feedback,capture,spotify}.py bin/control bin/find-files.py bin/study bin/packettracer kitty/.zshrc shell/qmldir shell/{Rail,Theme,MusicCard,VpnPanel,VolumeSlider,Pill,ToggleRow,Sky,Lab,Desktop,SectionStrip,QuickControls,shell}.qml; do
+for file in bin/{blue,metrics,pve,power,fetch-layout,weather,feedback,capture,spotify,theme}.py bin/control bin/find-files.py bin/study bin/packettracer kitty/.zshrc shell/qmldir shell/{Rail,Theme,MusicCard,VpnPanel,VolumeSlider,Pill,ToggleRow,Sky,Lab,Desktop,SectionStrip,QuickControls,shell}.qml; do
     mkdir -p "$backup/$(dirname "$file")"
     if [[ -e "$base/$file" ]]; then cp -a "$base/$file" "$backup/$file"; fi
     src=config/$file
     if [[ "$file" == bin/* ]]; then src=$file; fi
     install -m "$(stat -c %a "$src")" "$src" "$base/$file"
 done
+python3 "$base/bin/theme.py" seed
 # Migrate only the previous default without replacing the live palette.
 if grep -qx 'confirm_os_window_close 1' "$base/kitty/kitty.conf"; then
     cp -a "$base/kitty/kitty.conf" "$backup/kitty/kitty.conf"

@@ -30,7 +30,63 @@ def state():
     if custom=="../wallpaper.png":chosen={**chosen,"wallpaper":custom}
     elif custom and pathlib.Path(custom).name==custom and (BASE/"wallpapers"/custom).is_file():chosen={**chosen,"wallpaper":custom}
     return {"id":active,**chosen,"path":str(image_for(chosen)), "available":[{"id":k,"label":v["label"],"accent":v["accent"],"ready":(BASE/"wallpapers"/v["wallpaper"]).is_file()} for k,v in themes.items()]}
-def apply(id,wall=None):
+def shared_file():
+    return BASE.parent/"kamikaze-shared"/"wallpaper.json"
+
+def public_jpeg(image):
+    from PIL import Image
+    from io import BytesIO
+    out=BytesIO()
+    with Image.open(image) as picture:
+        picture.convert("RGB").save(out,"JPEG",quality=94)
+    return out.getvalue()
+
+def share(active,image):
+    # Only export a selection, never an arbitrary path or settings from the user's home.
+    if BASE.name not in ("kamikazeos","kamikaze-plasma"):return
+    if not image.is_file():return
+    record={"id":active,"name":image.name,"source":BASE.name}
+    atomic(shared_file(),json.dumps(record))
+    if (shared_file().parent/"login-enabled").is_file():
+        try:
+            data=public_jpeg(image)
+            dest=pathlib.Path("/usr/share/wallpapers")/f"KamikazeOS-{os.getuid()}.jpg"
+            with os.fdopen(os.open(dest,os.O_WRONLY|os.O_NOFOLLOW),"wb") as stream:
+                stream.write(data)
+                stream.truncate()
+        except (OSError,ValueError) as error:
+            print("Login wallpaper unchanged:",error,file=sys.stderr)
+
+def restore():
+    record=read_json(shared_file(),{})
+    current=state()
+    if not record and BASE.name=="kamikaze-plasma":
+        # Import the existing Hyprland selection on first upgrade, even before its next login.
+        old=read_json(BASE.parent/"kamikazeos"/"theme-state.json",{})
+        if old.get("id") in presets():
+            name=old.get("custom") or presets()[old["id"]]["wallpaper"]
+            record=dict(id=old["id"],name=pathlib.Path(name).name,source="kamikazeos")
+    if isinstance(record,dict) and record.get("id") in presets() and record.get("source") in ("kamikazeos","kamikaze-plasma"):
+        name=record.get("name","")
+        if name=="wallpaper.png":
+            target=BASE/name
+        elif isinstance(name,str) and re.fullmatch(r"[-a-zA-Z0-9_]+[.]jpg",name):
+            target=BASE/"wallpapers"/name
+            if not target.exists() and name.startswith("custom-"):
+                source=BASE.parent/record["source"]/"wallpapers"/name
+                if source.is_file() and not source.is_symlink() and source.stat().st_size<=64*1024*1024:
+                    with tempfile.NamedTemporaryFile(dir=target.parent,delete=False) as tmp:
+                        tmp.write(source.read_bytes())
+                    os.replace(tmp.name,target)
+        else:
+            target=None
+        if target and target.is_file() and not target.is_symlink():
+            return apply(record["id"],target,publish=False)
+    if BASE.name=="kamikaze-plasma" and not (BASE/"theme-state.json").exists():
+        return current
+    return apply(current["id"],pathlib.Path(current["path"]),publish=False)
+
+def apply(id,wall=None,publish=True):
     all_themes=presets()
     if id not in all_themes:raise ValueError("Unknown theme")
     t=all_themes[id]
@@ -75,10 +131,24 @@ def apply(id,wall=None):
         else:
             run(["hyprctl","--batch",f"keyword general:col.active_border {active}; keyword general:col.inactive_border {inactive}"])
         run(["makoctl","reload"])
+    if publish:share(id,image)
     return state()
 if __name__=="__main__":
     cmd=sys.argv[1] if len(sys.argv)>1 else "state"
     if cmd=="state":print(json.dumps(state()))
-    elif cmd=="restore":print(json.dumps(apply(state()["id"],pathlib.Path(state()["path"]) if read_json(BASE/"theme-state.json",{}).get("custom") else None)))
+    elif cmd=="restore":print(json.dumps(restore()))
+    elif cmd=="export-login":
+        record=read_json(shared_file(),{})
+        source=record.get("source")
+        if source not in ("kamikazeos","kamikaze-plasma"):raise SystemExit("Select a carousel wallpaper first.")
+        name=record.get("name","")
+        if name=="wallpaper.png":image=BASE.parent/source/name
+        elif re.fullmatch(r"[-a-zA-Z0-9_]+[.]jpg",name):image=BASE.parent/source/"wallpapers"/name
+        else:raise SystemExit("Invalid image")
+        sys.stdout.buffer.write(public_jpeg(image))
+    elif cmd=="seed":
+        if not shared_file().exists() and (BASE/"theme-state.json").is_file():
+            selected=state()
+            share(selected["id"],pathlib.Path(selected["path"]))
     elif cmd=="apply" and len(sys.argv)==3:print(json.dumps(apply(sys.argv[2])))
     else:raise SystemExit("theme.py state | restore | apply ID")

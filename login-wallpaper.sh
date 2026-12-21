@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Run as the desktop user. Only fixed system paths are modified with sudo.
+set -euo pipefail
+(( UID != 0 )) || { echo "Run without sudo."; exit 1; }
+manager=$(basename "$(readlink -f /etc/systemd/system/display-manager.service || true)" || true)
+echo "Display manager: $manager"
+shared="${XDG_CONFIG_HOME:-$HOME/.config}/kamikaze-shared"
+dest="/usr/share/wallpapers/KamikazeOS-$UID.jpg"
+theme=/usr/share/sddm/themes/kamikaze-afterglow
+config=/etc/plasmalogin.conf
+backup=/etc/kamikaze-login-"$UID".previous
+group=(--file "$config" --group Greeter --group Wallpaper --group org.kde.image --group General --key Image)
+case "$manager" in
+  plasmalogin.service)
+    command -v kreadconfig6 >/dev/null && command -v kwriteconfig6 >/dev/null || exit 1
+    ;;
+  sddm.service)
+    [[ -f "$theme/.kami-installed" ]] && grep -qx Current=kamikaze-afterglow /etc/sddm.conf.d/99-kamikaze-afterglow.conf || {
+      echo 'Only the Kamikaze Afterglow SDDM theme is supported. Existing theme unchanged.'; exit 1; }
+    ;;
+  *) echo 'Unsupported login manager. Desktop sync still works.'; exit 1;;
+esac
+case "${1:-check}" in
+ check) echo "Use enable to publish the current and future carousel images before login, or disable to revert."; exit ;;
+ enable)
+   [[ ! -e "$dest" && ! -L "$dest" && ! -e "$backup" ]] || { echo 'Already configured or conflicting file. Check before changing.'; exit 1; }
+   if [[ "$manager" == plasmalogin.service ]];then
+     plugin=$(kreadconfig6 --file "$config" --group Greeter --key WallpaperPluginId --default org.kde.image)
+     [[ "$plugin" == org.kde.image ]] || { echo "Select Image in Login Screen settings first.";exit 1; }
+     old=$(kreadconfig6 "${group[@]}")
+     [[ "$old" != *KamikazeOS-*.jpg ]] || exit 1
+   else
+     [[ -f "$theme/2b.jpg" && ! -L "$theme/2b.jpg" && ! -e "$theme/2b.original.jpg" ]] || exit 1
+   fi
+   echo 'Every carousel selection including personal pictures will become publicly visible on this machine.'
+   read -rp 'Enable login wallpaper sync for all users? [y/N] ' choice
+   [[ "$choice" == y || "$choice" == Y ]] || exit 0
+   tmp=$(mktemp)
+   trap 'rm -f -- "$tmp"' EXIT
+   python3 "$(dirname "$0")/bin/theme.py" export-login >"$tmp"
+   [[ -s "$tmp" && -d /usr/share/wallpapers ]] || exit 1
+   sudo install -m644 -o "$UID" -g root /dev/null "$dest"
+   cat "$tmp" >"$dest"
+   if [[ "$manager" == plasmalogin.service ]];then
+     printf '%s\n' "$old" | sudo tee "$backup" >/dev/null
+     sudo kwriteconfig6 "${group[@]}" "file://$dest"
+   else
+     sudo mv "$theme/2b.jpg" "$theme/2b.original.jpg"
+     sudo ln -s "$dest" "$theme/2b.jpg"
+   fi
+   mkdir -p "$shared"
+   touch "$shared/login-enabled"
+   echo "Enabled. Use bash login-wallpaper.sh disable before removing the theme." ;;
+ disable)
+   if [[ "$manager" == plasmalogin.service ]];then
+     [[ -f "$backup" ]] || exit 1
+     if [[ $(kreadconfig6 "${group[@]}") == "file://$dest" ]];then
+       old=$(sudo cat "$backup")
+       if [[ -n "$old" ]];then sudo kwriteconfig6 "${group[@]}" "$old"
+       else sudo kwriteconfig6 "${group[@]}" --delete;fi
+     fi
+     sudo rm -- "$backup"
+   else
+     [[ $(readlink "$theme/2b.jpg") == "$dest" && -f "$theme/2b.original.jpg" ]] || exit 1
+     sudo mv -T "$theme/2b.original.jpg" "$theme/2b.jpg"
+   fi
+   rm -f -- "$shared/login-enabled"
+   sudo rm -f -- "$dest" ;;
+ *) echo 'Use check, enable or disable.'; exit 1;;
+esac

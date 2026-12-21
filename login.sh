@@ -7,6 +7,7 @@ conf=/etc/sddm.conf.d/99-kamikaze-afterglow.conf
 echo "Display manager: ${manager:-unknown}"
 case "${1:-check}" in
  remove)
+   [[ ! -e "$dest/2b.original.jpg" ]] || { echo "First run bash login-wallpaper.sh disable";exit 1; }
    if [[ -f $conf ]] && grep -qx 'Current=kamikaze-afterglow' "$conf"; then sudo rm -- "$conf"; fi
    if [[ -f "$dest/.kami-installed" ]]; then sudo rm -f -- "$dest"/{.kami-installed,Main.qml,metadata.desktop,2b.jpg};sudo rmdir "$dest";fi
    exit ;;

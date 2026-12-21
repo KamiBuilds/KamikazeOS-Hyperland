@@ -170,9 +170,26 @@ ColumnLayout {
                     Layout.fillWidth:true
                     Text { text:sink.modelData.label; color:Theme.fg; Layout.fillWidth:true; elide:Text.ElideRight; font.pixelSize:12; font.weight:Font.DemiBold }
                     Pill { label:sink.modelData.default?"Default":"Use"; selected:sink.modelData.default; onClicked:q.command(["sink-default",sink.modelData.name]) }
-                    Pill { label:sink.modelData.muted?"Muted":"Mute"; selected:sink.modelData.muted; onClicked:q.command(["sink-mute",sink.modelData.name]) }
                 }
                 RowLayout {
+                    Rectangle {
+                        implicitWidth:36; implicitHeight:36; radius:10
+                        color:sink.modelData.muted ? Theme.accent : soundHit.containsMouse ? Theme.border : Theme.panel
+                        Accessible.role:Accessible.Button
+                        Accessible.name:(sink.modelData.muted?"Unmute ":"Mute ")+sink.modelData.label
+                        Accessible.onPressAction:q.command(["sink-mute",sink.modelData.name])
+                        FontLoader { id:audioFont; source:Theme.iconFontUrl }
+                        Text {
+                            anchors.centerIn:parent; font.family:audioFont.name; font.pixelSize:24
+                            color:sink.modelData.muted?Theme.onAccent:Theme.accent
+                            text:String.fromCharCode(sink.modelData.muted?0xf026:sink.modelData.volume>45?0xf028:0xf027)
+                        }
+                        MouseArea {
+                            id:soundHit; property bool keyChoice:true; anchors.fill:parent
+                            hoverEnabled:true; cursorShape:Qt.PointingHandCursor
+                            onClicked:q.command(["sink-mute",sink.modelData.name])
+                        }
+                    }
                     VolumeSlider { Layout.fillWidth:true; level:sink.modelData.volume; onAdjusted:v=>q.command(["sink-volume",sink.modelData.name,String(v)]) }
                     Text { text:sink.modelData.volume+"%"; color:Theme.fg; font.pixelSize:12 }
                 }
