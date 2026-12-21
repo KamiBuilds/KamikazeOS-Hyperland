@@ -5,5 +5,14 @@ export KAMI_ROOT="$base" KAMI_MODE="${1:-terminal}"
 export FONTCONFIG_FILE="$base/kitty/fonts.conf"
 case "$KAMI_MODE" in
  terminal|fetch|storage|gpu) exec kitty --config "$base/kitty/kitty.conf" env -u FONTCONFIG_FILE ZDOTDIR="$base/kitty" zsh -i ;;
+ lab)
+   shift
+   case "${1:-}" in
+     pve|power|metrics|vpn) script="$base/bin/$1.py"; shift ;;
+     *) exit 2 ;;
+   esac
+   exec kitty --config "$base/kitty/kitty.conf" --class kami-lab --title "KamikazeOS / Lab" \
+     -o remember_window_size=no -o initial_window_width=78c -o initial_window_height=22c \
+     -o background_opacity=0.90 env -u FONTCONFIG_FILE python3 -B "$script" "$@" ;;
  monitor) exec kitty --config "$base/kitty/kitty.conf" btop ;;
 esac

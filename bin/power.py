@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 import json,re,sys,ssl,http.client,os,tempfile
-import pve,subprocess,pathlib
+import pve,subprocess
 TARGETS=pve.FILE.with_name('ssh.json')
 def target_id(g):return json.dumps(key(g))
 def targets():
@@ -10,7 +10,7 @@ def valid(host):
     return bool(re.fullmatch(r'(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9_.-]{0,252}',host))
 def ssh_command(host):
     if not valid(host):raise ValueError()
-    return ['kitty','--config',str(pathlib.Path(__file__).resolve().parents[1]/'kitty/kitty.conf'),'ssh','-o','StrictHostKeyChecking=ask','--',host]
+    return ['ssh','-o','StrictHostKeyChecking=ask','--',host]
 def actions(g):
     if g['status']=='stopped':return ['start']
     if g['status']!='running':return []
@@ -39,73 +39,68 @@ def send(c,g,action):
         return r.status
     finally:conn.close()
 def main():
-    import tkinter as tk
-    from tkinter import ttk,messagebox
-    w=tk.Tk();w.title('KamikazeOS  /  Proxmox');w.withdraw()
-    w.bind('<Escape>',lambda e:w.destroy())
-    ttk.Button(w,text='× Close',command=w.destroy).pack(anchor='e',padx=12,pady=8)
+    import prompt_ui as ui
+    args=sys.argv[1:]
+    ui.header('PROXMOX   /   '+('POWER ACCESS' if args==['choose'] else 'GUEST'))
     c=pve.read()
-    if 'error' in c:return messagebox.showinfo('Proxmox','Connect through Setup first.')
+    if 'error' in c:raise ValueError('Connect through Proxmox Setup first.')
     result=pve.check(c)
-    if result['error']:return messagebox.showerror('Proxmox',result['error'])
+    if result['error']:raise ValueError(result['error'])
     guests=result['guests']
-    if sys.argv[1:]==['choose']:
-        w.deiconify()
-        ttk.Label(w,text='Allow power actions on selected guests only',padding=12).pack()
-        lb=tk.Listbox(w,selectmode='multiple',width=50,height=16,exportselection=False);lb.pack(padx=16)
-        for i,g in enumerate(guests):
-            lb.insert('end','{kind}   {vmid}   {name}   /   {node}'.format(**g))
-            if key(g) in allowed():lb.selection_set(i)
-        def save():
-            if c!=pve.read():return w.destroy()
-            store([key(guests[i]) for i in lb.curselection()]);w.destroy()
-        ttk.Button(w,text='Save selection',command=save).pack(pady=12);w.mainloop();return
-    g=next((x for x in guests if str(x['vmid'])==sys.argv[1]),None)
-    op=sys.argv[6] if len(sys.argv)>6 else None
-    if not g or (op!='ssh' and key(g) not in allowed()):
-        return messagebox.showinfo('Proxmox','Select this guest in Manage power first.')
-    if len(sys.argv)>2 and sys.argv[2:6]!=[g['kind'],g['name'],g['node'],g['status']]:
-        return messagebox.showerror('Proxmox','Guest changed. Refresh the list and try again.')
-    w.deiconify()
-    label='{kind}  {vmid}  ·  {name}  /  {node}'.format(**g)
-    ttk.Label(w,text=label,padding=20).pack()
-    def submit(action):
-        msg={'start':'Start this guest?', 'shutdown':'Request a graceful shutdown?', 'reboot':'Restart this guest? Services will be interrupted.', 'stop':'Force stop immediately? Unsaved data can be lost. Prefer Shut down.', 'reset':'Hard reset immediately? Unsaved data can be lost.'}[action]
-        if not messagebox.askyesno('Confirm '+action,label+'\n\n'+msg,default='no'):return
-        try:
-            status=send(c,g,action)
-            if status==200:messagebox.showinfo('Proxmox','Task accepted. Check Proxmox Tasks for completion.')
-            else:messagebox.showerror('Proxmox','Request rejected. HTTP '+str(status))
-        except Exception:messagebox.showerror('Proxmox','Could not verify the request. Check guest status and task history before retrying.')
-        w.destroy()
-    if op in actions(g):
-        w.withdraw()
-        submit(op)
-        return
-    if op and op!='ssh':return messagebox.showerror('Proxmox','Action unavailable.')
-    names={'start':'Start','shutdown':'Shut down','stop':'Force stop…','reboot':'Restart','reset':'Hard reset…'}
-    for action in ([] if op else actions(g)):
-        ttk.Button(w,text=names[action],command=lambda a=action:submit(a)).pack(fill='x',padx=24,pady=4)
-    ttk.Separator(w).pack(fill='x',pady=12)
-    ttk.Label(w,text='SSH alias or user@host').pack()
-    dest=ttk.Entry(w,width=36);dest.pack(padx=20,pady=5)
-    dest.insert(0,targets().get(target_id(g),''))
-    def remember(connect=False):
-        host=dest.get().strip()
-        if (connect or host) and not valid(host):
-            return messagebox.showerror('SSH','Use an SSH alias or user@host. Configure the port and key in ~/.ssh/config.')
-        if c!=pve.read():return w.destroy()
+    if args==['choose']:
+        selected=allowed()
+        print('  Power controls    ·    ✓ enabled\n')
+        for g in guests:
+            print('  '+('✓' if key(g) in selected else ' ')+ '  '+ui.clean('{vmid}   {kind}   {name}   /   {node}'.format(**g)))
+        print('\n  Enter the complete list of IDs, e.g. 101 103 105.')
+        print('  Use none to clear. Press Enter to leave unchanged.')
+        raw=ui.ask('Guest IDs')
+        if not raw:return
+        ids=set(raw.replace(',',' ').split()) if raw!='none' else set()
+        if (not ids and raw!='none') or ids-{str(x['vmid']) for x in guests}:
+            raise ValueError('Unknown guest ID. Nothing saved.')
+        if c!=pve.read():raise ValueError('Settings changed.')
+        store([key(g) for g in guests if str(g['vmid']) in ids])
+        return 'Power access saved'
+    if len(args) not in (1,6):raise ValueError('Choose a guest in the dashboard.')
+    g=next((x for x in guests if str(x['vmid'])==args[0]),None)
+    if not g or (len(args)==6 and args[1:5]!=[g['kind'],g['name'],g['node'],g['status']]):
+        raise ValueError('Guest changed. Refresh the list and try again.')
+    print('  '+ui.clean('{kind}  {vmid}  ·  {name}  /  {node}  ·  {status}'.format(**g))+'\n')
+    op=args[5] if len(args)==6 else 'ssh'
+    if op=='ssh':
         data=targets()
-        if host:data[target_id(g)]=host
-        else:data.pop(target_id(g),None)
-        with tempfile.NamedTemporaryFile(mode='w',dir=TARGETS.parent,delete=False) as f:json.dump(data,f)
-        os.replace(f.name,TARGETS)
-        if connect:
-            try:subprocess.Popen(ssh_command(host),start_new_session=True)
-            except OSError:return messagebox.showerror('SSH','Cannot launch Kitty.')
-        w.destroy()
-    ttk.Button(w,text='Save SSH target',command=remember).pack(pady=4)
-    if g['status']=='running':
-        ttk.Button(w,text='Open SSH in Kitty',command=lambda:remember(True)).pack(pady=4)
-    ttk.Button(w,text='Cancel',command=w.destroy).pack(pady=12);w.mainloop()
-if __name__=='__main__':main()
+        ident=target_id(g)
+        print('  SSH alias or user@host    ·    - to forget')
+        print('  Enter accepts the target. Ctrl+C cancels.\n')
+        host=ui.ask('SSH',data.get(ident,''))
+        if not host:return
+        if c!=pve.read():raise ValueError('Settings changed.')
+        if host=='-':
+            data.pop(ident,None)
+            ui.write(TARGETS,data)
+            return 'SSH target removed'
+        if not valid(host):raise ValueError('Use an SSH alias or user@host. Set ports in ~/.ssh/config.')
+        data[ident]=host
+        ui.write(TARGETS,data)
+        if g['status']!='running':return 'Target saved. Start the guest to connect.'
+        print('  Connecting to '+host+'…\n',flush=True)
+        status=subprocess.call(ssh_command(host))
+        if status==255:raise ValueError('SSH failed. Check the message above.')
+        return
+    if key(g) not in allowed() or op not in actions(g):
+        raise ValueError('Action unavailable. Check guest state and Manage power.')
+    warnings={'start':'Start this guest','shutdown':'Request a graceful shutdown',
+              'reboot':'Restart this guest and interrupt its services',
+              'stop':'Force stop immediately. Unsaved data can be lost',
+              'reset':'Hard reset immediately. Unsaved data can be lost'}
+    print('  '+warnings[op]+'.')
+    if ui.ask('Type '+op+' to confirm')!=op:return
+    try:status=send(c,g,op)
+    except Exception:raise ValueError('Check guest status and task history before retrying.') from None
+    if status!=200:raise ValueError('Request rejected. HTTP '+str(status))
+    return 'Request accepted. Check Proxmox Tasks for completion.'
+
+if __name__=='__main__':
+    import prompt_ui
+    sys.exit(prompt_ui.run(main))

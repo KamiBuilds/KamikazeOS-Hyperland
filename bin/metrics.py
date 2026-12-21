@@ -104,39 +104,35 @@ def services():
         return list(pool.map(probe,items[:12]))
 
 def edit():
-    import tempfile,tkinter as tk
-    from tkinter import ttk,messagebox
-    w=tk.Tk()
-    w.title('KamikazeOS / HTTP servers')
-    w.bind('<Escape>',lambda e:w.destroy())
-    try: items=entries()
-    except (OSError,ValueError):
-        messagebox.showerror('Homelab','Repair services.json before editing.');w.destroy();return
-    f=ttk.Frame(w,padding=16);f.pack()
-    ttk.Label(f,text='Enable each address you want to check. Leave unused rows blank.').grid(row=0,column=0,columnspan=2)
-    ttk.Button(f,text='× Close',command=w.destroy).grid(row=0,column=2)
-    rows=[]
-    for i in range(12):
-        item=items[i] if i<len(items) else {}
-        on=tk.BooleanVar(value=item.get('enabled',False))
-        ttk.Checkbutton(f,variable=on).grid(row=i+1,column=0)
-        name=ttk.Entry(f,width=18);name.insert(0,item.get('name',''));name.grid(row=i+1,column=1,pady=3)
-        url=ttk.Entry(f,width=44);url.insert(0,item.get('url',''));url.grid(row=i+1,column=2,padx=6)
-        rows.append((on,name,url,item))
-    def save():
-        result=[]
-        for on,n,u,old in rows:
-            name,url=n.get().strip(),u.get().strip()
-            if not name and not url and not on.get():continue
-            if not name or ((url or on.get()) and not valid_url(url)):
-                return messagebox.showerror('Check endpoint','Use a name and a full http:// or https:// URL without credentials.')
-            result.append(dict(old,name=name,url=url,enabled=on.get()))
-        with tempfile.NamedTemporaryFile(mode='w',dir=BASE,delete=False) as out:
-            json.dump(result+items[12:],out,indent=2)
-        os.replace(out.name,BASE/'services.json')
-        w.destroy()
-    ttk.Button(f,text='Save servers',command=save).grid(row=14,column=1,pady=10)
-    w.mainloop()
+    import prompt_ui as ui
+    items=entries()
+    original=list(items)
+    while True:
+        ui.header('HOMELAB   /   HTTP SERVERS')
+        for n,item in enumerate(items[:12],1):
+            flag='✓' if item.get('enabled') else '·'
+            print(f'  {n:2}  {flag}  '+ui.clean(item.get('name',''))+'    '+ui.clean(item.get('url','')))
+        print('\n  Enter a number to edit, + to add or s to save.')
+        print('  Ctrl+C cancels all edits.\n')
+        choice=ui.ask('Server')
+        if choice=='s':
+            if entries()!=original:raise ValueError('Server list changed. Reopen to edit.')
+            ui.write(BASE/'services.json',items)
+            return 'Server list saved'
+        if choice=='+' and len(items)<12:i=len(items)
+        elif choice.isdigit() and 1<=int(choice)<=min(12,len(items)):i=int(choice)-1
+        else:continue
+        old=items[i] if i<len(items) else {}
+        name=ui.ask('Name  ·  - to remove',old.get('name',''))
+        if name=='-':
+            if old:items.pop(i)
+            continue
+        url=ui.ask('URL',old.get('url',''))
+        enabled=ui.ask('Enable checks? y/n','y' if old.get('enabled',True) else 'n').lower()
+        if not name or enabled not in ('y','n') or ((url or enabled=='y') and not valid_url(url)):
+            ui.ask('Invalid entry. Use a full HTTP(S) URL without credentials. Enter to retry')
+            continue
+        items[i:i+1]=[dict(old,name=name,url=url,enabled=enabled=='y')]
 
 def fetch():
     d=collect(); width=42
@@ -155,6 +151,8 @@ def fetch():
     print("\033[38;2;122;224;216m╰"+"─"*width+"╯\033[0m")
 if __name__=="__main__":
     mode=sys.argv[1] if len(sys.argv)>1 else "metrics"
-    if mode=="edit": edit()
+    if mode=="edit":
+        import prompt_ui
+        sys.exit(prompt_ui.run(edit))
     elif mode=="fetch": fetch()
     else: print(json.dumps(services() if mode=="services" else collect()))

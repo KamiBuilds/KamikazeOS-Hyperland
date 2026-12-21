@@ -49,38 +49,36 @@ def with_saved_secret(old,values):
     return values
 
 def setup():
-    import tkinter as tk
-    from tkinter import ttk,filedialog,messagebox
-    w=tk.Tk();w.title('KamikazeOS  /  Proxmox')
-    w.bind('<Escape>',lambda e:w.destroy())
-    ttk.Button(w,text='× Close',command=w.destroy).pack(anchor='e',padx=12,pady=8)
-    f=ttk.Frame(w,padding=24);f.pack()
-    old=read();fields={}
-    hint_secret='Leave blank to keep saved secret for unchanged server, ID and CA' if old.get('secret') else 'Stored locally with owner-only permissions'
-    for i,(k,label,hint) in enumerate([('url','HTTPS server','https://pve.example.net:8006'),('id','Token ID','kami@pve!desktop'),('secret','Token secret',hint_secret),('ca','Optional CA certificate','Leave blank for system trust')]):
-        ttk.Label(f,text=label).grid(row=i*3,column=0,sticky='w')
-        e=ttk.Entry(f,width=48,show='*' if k=='secret' else '');e.grid(row=i*3+1,column=0);fields[k]=e
-        if k!='secret':e.insert(0,old.get(k,''))
-        ttk.Label(f,text=hint).grid(row=i*3+2,column=0,sticky='w',pady=(0,12))
-    def browse():
-        p=filedialog.askopenfilename()
-        if p:fields['ca'].delete(0,'end');fields['ca'].insert(0,p)
-    def save():
-        c=with_saved_secret(old,{k:e.get().strip() for k,e in fields.items()})
-        if not c['secret'] or '!' not in c['id']:return messagebox.showerror('Setup','Enter the full token ID and secret.')
-        result=check(c)
-        if result['error']:return messagebox.showerror('Connection test',result['error'])
-        FILE.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
-        with tempfile.NamedTemporaryFile(mode='w',dir=FILE.parent,delete=False) as tmp:json.dump(c,tmp)
-        if old.get('url')!=c['url'] or old.get('id')!=c['id']:
-            FILE.with_name("guests.json").unlink(missing_ok=True)
-            FILE.with_name("ssh.json").unlink(missing_ok=True)
-        os.replace(tmp.name,FILE);w.destroy()
-    ttk.Button(f,text='Choose CA file',command=browse).grid(row=10,column=1)
-    ttk.Button(f,text='Test and save',command=save).grid(row=13,column=0)
-    w.mainloop()
+    import prompt_ui as ui
+    ui.header('PROXMOX   /   CONNECTION')
+    old=read()
+    if 'error' in old and old['error']!='Setup':raise ValueError(old['error'])
+    print('  Enter keeps a saved value. Ctrl+C cancels.\n')
+    url=ui.ask('HTTPS server',old.get('url',''))
+    try:endpoint(url)
+    except ValueError:raise ValueError('Use https://hostname:8006 without a path.') from None
+    token=ui.ask('Token ID  ·  user@realm!name',old.get('id',''))
+    if '!' not in token or '@' not in token.split('!')[0]:
+        raise ValueError('Use the full API token ID, such as kami@pve!desktop.')
+    ca=ui.ask('CA file  ·  optional, - for system trust',old.get('ca',''))
+    ca='' if ca=='-' else os.path.expanduser(ca)
+    if old.get('secret'):print('  Leave the secret blank to reuse it for unchanged settings.')
+    c=with_saved_secret(old,dict(url=url,id=token,ca=ca,secret=ui.secret()))
+    if not c['secret']:raise ValueError('Enter the secret for this server, token and CA.')
+    print('  Checking HTTPS and cluster access…',flush=True)
+    result=check(c)
+    if result['error']:raise ValueError(result['error'])
+    if read()!=old:raise ValueError('Settings changed. Please reopen Setup.')
+    if old.get('url')!=url or old.get('id')!=token:
+        FILE.with_name('guests.json').unlink(missing_ok=True)
+        FILE.with_name('ssh.json').unlink(missing_ok=True)
+    ui.write(FILE,c)
+    return 'Connected  ·  settings saved for both desktops'
+
 if __name__=='__main__':
-    if sys.argv[1:]==['setup']:setup()
+    if sys.argv[1:]==['setup']:
+        import prompt_ui
+        sys.exit(prompt_ui.run(setup))
     else:
         try:
             c=read();print(json.dumps(c if 'error' in c else dashboard(c)))

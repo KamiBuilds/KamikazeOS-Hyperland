@@ -28,7 +28,8 @@ def capture(region):
         w,h=map(int,win['size'])
         args.extend(['-g',f'{x},{y} {w}x{h}'])
     elif mode=='screenshot':
-        selection=subprocess.run(['slurp'],capture_output=True,text=True)
+        # slurp reads optional preset rectangles until EOF. Never share the live overlay pipe.
+        selection=subprocess.run(['slurp'],stdin=subprocess.DEVNULL,capture_output=True,text=True)
         if selection.returncode or not selection.stdout.strip():
             return None
         args.extend(['-g',selection.stdout.strip()])

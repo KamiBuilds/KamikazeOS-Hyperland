@@ -33,15 +33,13 @@ def state():
     statuses=re.findall(r'(?im)^\s*(?:>+\s*)?state:\s*([a-z]+)',query(cli,'state') if cli else '')
     return dict(cli=bool(cli),gui=bool(cisco('vpnui')),server=gateway(),status=statuses[-1].capitalize() if statuses else ('Unknown' if cli else 'Use client'),profiles=list(profiles().values()),editor=bool(shutil.which('nm-connection-editor')))
 def configure():
-    import tkinter as tk
-    from tkinter import simpledialog,messagebox
-    w=tk.Tk();w.withdraw()
-    host=simpledialog.askstring('Cisco Secure Client','VPN gateway hostname or HTTPS address\nLeave blank to forget. Never enter a password.',initialvalue=gateway(),parent=w)
-    if host is None:return ''
-    host=host.strip()
-    if not host:SERVER.unlink(missing_ok=True);return ''
-    if not valid(host):
-        messagebox.showerror('Invalid address','Use your trusted VPN hostname or HTTPS address only.');return ''
+    import prompt_ui as ui
+    ui.header('CISCO   /   VPN GATEWAY')
+    print('  Trusted hostname or HTTPS address only. Use - to forget.')
+    host=ui.ask('Gateway',gateway())
+    if not host:return ''
+    if host=='-':SERVER.unlink(missing_ok=True);return ''
+    if not valid(host):raise ValueError('Use a hostname or HTTPS address without credentials.')
     SERVER.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
     SERVER.write_text(host);SERVER.chmod(0o600)
     return host
@@ -59,10 +57,12 @@ def command(args):
     raise ValueError()
 def main(args):
     if args==['state']:print(json.dumps(state()));return
-    if args==['setup']:configure();return
+    if args==['setup']:
+        import prompt_ui
+        return prompt_ui.run(lambda:'Gateway saved' if configure() else None)
     if args==['client'] and cisco('vpnui'):os.execl(cisco('vpnui'),'vpnui')
     if args==['editor'] and shutil.which('nm-connection-editor'):os.execlp('nm-connection-editor','nm-connection-editor')
     cmd=command(args)
     if cmd:
         os.execvp('kitty',['kitty','--config',str(BASE/'kitty/kitty.conf'),*cmd])
-if __name__=='__main__':main(sys.argv[1:])
+if __name__=='__main__':sys.exit(main(sys.argv[1:]))

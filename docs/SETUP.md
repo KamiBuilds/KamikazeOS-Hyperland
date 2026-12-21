@@ -113,19 +113,19 @@ python3 ~/.config/kamikazeos/bin/pve.py setup
 | Token secret | The one-time value only |
 | CA | Select the trusted PEM above or leave blank for system trust |
 
-Click **Test and save** once. The shared owner-only file survives updates. When you revisit setup the secret field stays empty. Leave it blank to keep the existing token for unchanged URL, ID and CA. Verify the read path without sending a power action.
+Kitty tests the connection and saves it only after verification. Ctrl+C cancels. The shared owner-only file survives updates. The secret prompt hides input. Leave it blank to keep the existing token for unchanged URL, ID and CA. Verify the read path without sending a power action.
 
 ```bash
 python3 ~/.config/kamikazeos/bin/pve.py
 ```
 
-In **Manage power**, select only the guests granted KamiGuestPower and save. Expand a guest to use its controls. Prefer Shut down or Restart. Force stop and VM hard reset can lose unsaved work. The bar refreshes every 30 seconds. Verify task completion in Proxmox. Local selection alone cannot grant permissions.
+In **Manage power**, enter the complete list of approved guest IDs separated by spaces. Enter alone keeps the existing selection. Type the displayed action name to confirm a power request. Expand a guest to use its controls. Prefer Shut down or Restart. Force stop and VM hard reset can lose unsaved work. The bar refreshes every 30 seconds. Verify task completion in Proxmox. Local selection alone cannot grant permissions.
 
 If you see HTTP 401, check the token ID, value and expiry. For missing guests or 403, check grants on both identities and the exact VM ID. For TLS errors, check the certificate hostname and CA. Never disable verification. Keep the API private.
 
 ## 3. SSH into a guest
 
-The guest needs a reachable SSH server and an account. Expand a running guest → SSH and enter your actual `user@guest-hostname` or SSH alias. Check the host key fingerprint against the guest console before accepting it. Use the guest address, not the Proxmox address. The API token is never an SSH password. See [SSH key setup](CONNECTIONS.md#ssh-in-kitty).
+The guest needs a reachable SSH server and an account. Expand a running guest → SSH and enter your actual `user@guest-hostname` or SSH alias. Press Enter to reuse it next time, or type `-` to forget it. Check the host key fingerprint against the guest console before accepting it. Use the guest address, not the Proxmox address. The API token is never an SSH password. See [SSH key setup](CONNECTIONS.md#ssh-in-kitty).
 
 ## References
 

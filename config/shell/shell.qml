@@ -188,7 +188,7 @@ Scope {
     }
     Process {
         id:editServers
-        command:["python3",root.base+"/bin/metrics.py","edit"]
+        command:[root.base+"/bin/kami-kitty","lab","metrics","edit"]
         onExited:if(!homelab.running)homelab.running=true
     }
     Process {
@@ -376,7 +376,17 @@ Scope {
                                 Pill { label:weatherJob.running?"Loading…":"Refresh"; available:!weatherJob.running; onClicked:weatherJob.running=true }
                             }
                         }
-                        Lab { visible:root.tab===4; Layout.fillWidth:true; info:root.cluster; onManage:guest=>{root.opened=false;guestProc.command=["python3",root.base+"/bin/power.py"].concat(guest);guestProc.running=true}; onRefresh:pve.running=true; onSetup:{root.opened=false;setupPve.running=true} }
+                        Lab {
+                            visible:root.tab===4; Layout.fillWidth:true; info:root.cluster
+                            onManage:guest=>{
+                                root.opened=false
+                                const cmd=[root.base+"/bin/kami-kitty","lab","power"].concat(guest)
+                                if(guest[5]==="ssh"){Quickshell.execDetached(cmd);return}
+                                if(!guestProc.running){guestProc.command=cmd;guestProc.running=true}
+                            }
+                            onRefresh:pve.running=true
+                            onSetup:{root.opened=false;setupPve.running=true}
+                        }
                         MusicCard {
                             id:musicCard
                             onSearchingChanged:if(!searching && root.navigating)navPane.forceActiveFocus()
@@ -443,7 +453,7 @@ Scope {
                                     }
                                     vpnCard.pending=({"setup":"Editing gateway","connect":"Connecting","disconnect":"Disconnecting"})[args[0]]||"Updating profile"
                                     root.opened=false
-                                    vpnJob.command=["python3",root.base+"/bin/vpn.py"].concat(args)
+                                    vpnJob.command=(args[0]==="setup"?[root.base+"/bin/kami-kitty","lab","vpn"]:["python3",root.base+"/bin/vpn.py"]).concat(args)
                                     vpnJob.running=true
                                 }
                             }
@@ -501,7 +511,7 @@ Scope {
     }
     Timer { interval:30000; repeat:true; running:true; onTriggered:pve.running=true }
     Process { id:guestProc; onExited:pve.running=true }
-    Process { id:setupPve; command:["python3",root.base+"/bin/pve.py","setup"]; onExited:pve.running=true }
+    Process { id:setupPve; command:[root.base+"/bin/kami-kitty","lab","pve","setup"]; onExited:pve.running=true }
     Variants {
         model:Quickshell.screens
         PanelWindow {

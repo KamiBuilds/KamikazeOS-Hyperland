@@ -3,7 +3,7 @@
 Both sessions use the same local Proxmox and Cisco settings. Configure services in the installed copy of `~/.config/kamikazeos/services.json`. Set a trusted URL and enable only the checks you want. Never commit your local settings.
 
 ## Proxmox bar
-Open Dropdown → Proxmox → Setup. Enter your HTTPS origin including the port, the token ID and the secret locally. For example, https://pve.example.net:8006 and kami@pve!desktop. Use the certificate's hostname. For a private CA, choose the trusted PEM CA certificate obtained from your administrator. Test and save only succeeds when nodes are visible. Never send the token in chat.
+Open Dropdown → Proxmox → Setup. Enter your HTTPS origin including the port, the token ID and the secret locally. For example, https://pve.example.net:8006 and kami@pve!desktop. Use the certificate's hostname. For a private CA, enter the path to the trusted PEM CA certificate obtained from your administrator. Setup automatically saves after a successful test with visible nodes. Never send the token in chat.
 
 In Proxmox VE use Datacenter → Permissions → Users to create a dedicated account. Under API Tokens create a privilege-separated token. Assign PVEAuditor to BOTH account and token for the resources you want to monitor. A propagated assignment on / gives cluster-wide read access. Prefer narrower scopes where possible. Monitoring alone needs no write permission. For power control, add the following guest-specific role before testing. See https://pve.proxmox.com/pve-docs/pveum.1.html
 
@@ -24,7 +24,7 @@ Monitoring alone needs only audit privileges. For actions, create a custom Proxm
 
 ## SSH in Kitty
 
-In Proxmox, expand a visible running guest and click SSH. Enter a trusted SSH alias or user@hostname and choose Open SSH in Kitty. The target is remembered for that guest. To change it, edit the field next time. Save an empty value to clear it. A stopped guest allows target setup only. Changing the Proxmox URL or token ID clears selections and SSH targets.
+In Proxmox, expand a visible running guest and click SSH. Enter a trusted SSH alias or user@hostname and press Enter to connect in the same Kitty window. The target is remembered for that guest. Press Enter to reuse it, enter a different address to change it or type `-` to forget it. A stopped guest allows target setup only. Changing the Proxmox URL or token ID clears selections and SSH targets.
 
 The guest needs a reachable SSH server over LAN or VPN and an account you can log into. Use your own login and verify the host fingerprint on first connection. SSH uses OpenSSH credentials independently of the Proxmox token. An optional example in ~/.ssh/config follows. Replace the sample address and account before use. Then enter gitea-lab in the panel.
 
@@ -53,7 +53,7 @@ Only the destination is stored in ~/.config/kamikaze-pve/ssh.json. No SSH passwo
 
 Dashboard → Wi-Fi & network. Cisco and NetworkManager are independent. Changing a VPN can interrupt an SSH session, so connect before opening remote terminals. These controls do not change VPN routing policies, DNS or split tunnelling.
 
-- Cisco Secure Client 5 or AnyConnect must already be installed. The panel checks the standard /opt/cisco/secureclient/bin and /opt/cisco/anyconnect/bin directories. Click the gear → Gateway to save the trusted server address provided by your organisation. Only the address goes in ~/.config/kamikaze-vpn/gateway. Clear it by saving an empty field. Never enter a password in Gateway.
+- Cisco Secure Client 5 or AnyConnect must already be installed. The panel checks the standard /opt/cisco/secureclient/bin and /opt/cisco/anyconnect/bin directories. Click the gear → Gateway to save the trusted server address provided by your organisation. Only the address goes in ~/.config/kamikaze-vpn/gateway. Type `-` to forget the address. Never enter a password in Gateway.
 - Connect and Disconnect use Cisco's command line in Kitty. Authenticate at the Cisco prompt. Kitty closes when the command finishes. For browser SSO, a managed profile or if the CLI is unavailable, choose the gear → Cisco app ↗ and use the installed graphical client. If the client cannot report status, verify it in Cisco before acting. Reopen the panel for updated status. The panel checks every five seconds when visible.
 - Expand Other VPNs to see saved NetworkManager VPN and WireGuard profiles. + Add profile opens nm-connection-editor when installed. Import the configuration from your provider using the appropriate NetworkManager plugin. The switch runs nmcli --ask in Kitty. No new VPN subscription, account or profile is bundled.
 - Rollback keeps your wallpaper folders, saved gateway and NetworkManager profiles. Keep a separate copy of the rice's imported pictures and palettes before upgrading.

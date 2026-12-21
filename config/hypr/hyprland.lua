@@ -51,3 +51,5 @@ hl.layer_rule({match={namespace="kami-carousel"},blur=true,ignore_alpha=0.15})
 hl.config({ecosystem={no_update_news=true}})
 
 hl.bind("Super_L",hl.dsp.exec_cmd(control.." dashboard"),{release=true})
+
+hl.window_rule({match={class="^kami-lab$"},float=true,center=true})
