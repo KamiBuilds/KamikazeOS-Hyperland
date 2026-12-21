@@ -368,7 +368,7 @@ Scope {
                             Pill { label:"Lock"; onClicked:{root.opened=false;root.action(["lock"])} }
                         }
                         QuickControls {
-                            visible:[1,6,7].includes(root.tab); Layout.fillWidth:true; page:root.tab
+                            visible:root.opened && [1,6,7].includes(root.tab); Layout.fillWidth:true; page:root.tab
                             desktopData:root.desktop; feedback:root.feedback
                             onCommand:args=>root.control(args)
                         }

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Io
 import "."
 ColumnLayout {
     id:q
@@ -20,6 +21,136 @@ ColumnLayout {
         checked:q.net.bluetooth; available:q.net.btAvailable
         detail:available?(q.net.devices.join(", ")||(checked?"No connected devices":"Off")):"No adapter"
         onToggle:q.command(["bluetooth",checked?"off":"on"])
+    }
+    ColumnLayout {
+        id:bt
+        visible:q.page===7 && q.net.bluetooth
+        Layout.fillWidth:true; spacing:9
+        property bool expanded:false
+        property bool active:visible && expanded
+        property var info:({})
+        property string forgetting:""
+        readonly property string busy:info.busy||""
+        readonly property var target:(info.rows||[]).find(d=>d.path===info.target)
+        function send(op,d,value) {
+            if(blue.running)blue.write(JSON.stringify({op:op,path:d?.path,address:d?.address,value:value})+"\n")
+        }
+        function receive(data) {
+            const first=info.rows===undefined
+            if(data.prompt!==info.prompt)pin.text=""
+            info=data
+            if(first && active && !data.scanning)send("scan")
+            if((info.prompt==="key" || info.prompt==="pin") && !pin.activeFocus)
+                Qt.callLater(()=>{if(pin.visible)pin.forceActiveFocus()})
+        }
+        onActiveChanged:{
+            forgetting=""
+            info={}
+            blue.running=active
+        }
+        onVisibleChanged:if(!visible)expanded=false
+        Process {
+            id:blue
+            command:["/usr/bin/python3","-B",Theme.base+"/bin/blue.py"]
+            stdinEnabled:true
+            stdout:SplitParser {
+                onRead:line=>{if(bt.active && line.trim())bt.receive(JSON.parse(line))}
+            }
+            onExited:if(bt.active)bt.info={notice:"Bluetooth helper stopped. Check python3-gobject-base and reopen Devices."}
+        }
+        Rectangle {
+            Layout.fillWidth:true; implicitHeight:48; radius:14
+            color:expander.containsMouse?Theme.border:Theme.surface
+            RowLayout {
+                anchors.fill:parent; anchors.leftMargin:16; anchors.rightMargin:16
+                Text { text:"Devices"; color:Theme.fg; font.bold:true; Layout.fillWidth:true }
+                Text { text:bt.expanded?(bt.info.scanning?"Scanning…":String((bt.info.rows||[]).length)+" found"):"Choose a device"; color:Theme.accent; font.pixelSize:12 }
+                Text { text:"⌄"; color:Theme.accent; font.pixelSize:19; rotation:bt.expanded?180:0
+                    Behavior on rotation { NumberAnimation { duration:160 } }
+                }
+            }
+            MouseArea { id:expander; property bool keyChoice:true; anchors.fill:parent; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:bt.expanded=!bt.expanded }
+        }
+        ColumnLayout {
+            visible:bt.expanded; Layout.fillWidth:true; spacing:9
+            Rectangle {
+                visible:!!bt.info.scanning; Layout.fillWidth:true; implicitHeight:3; radius:2; clip:true; color:Theme.border
+                Rectangle {
+                    width:parent.width*0.32; height:3; radius:2; color:Theme.accent
+                    NumberAnimation on x { from:-120; to:440; duration:1350; loops:Animation.Infinite; running:bt.active && !!bt.info.scanning }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth:true
+                Text {
+                    Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; font.pixelSize:12
+                    text:bt.busy ? ({pair:"Pairing",connect:"Connecting",disconnect:"Disconnecting",forget:"Removing"}[bt.busy]+" · "+(bt.target?.name||"device")) :
+                        bt.info.notice || (bt.info.scanning?"Put your device in pairing mode.":"Select a device or scan again.")
+                    textFormat:Text.PlainText
+                }
+                Pill {
+                    visible:!bt.busy || bt.busy==="pair"; available:!!bt.info.rows
+                    label:bt.busy==="pair"?"Cancel":bt.info.scanning?"Stop":"Scan"
+                    onClicked:bt.send(bt.busy==="pair"?"cancel":bt.info.scanning?"stop":"scan")
+                }
+            }
+            ColumnLayout {
+                visible:!!bt.info.prompt; Layout.fillWidth:true
+                Text {
+                    Layout.fillWidth:true; wrapMode:Text.Wrap; textFormat:Text.PlainText; color:Theme.accent; font.bold:true
+                    text:bt.info.prompt==="display"?"Type "+bt.info.code+" on the device, then press Enter":
+                        bt.info.prompt==="confirm"?(bt.info.code?"Does "+bt.info.code+" match the device?":"Allow this pairing?"):"Enter the device PIN"
+                }
+                RowLayout {
+                    visible:bt.info.prompt!=="display"
+                    Rectangle {
+                        visible:bt.info.prompt==="key"||bt.info.prompt==="pin"
+                        Layout.fillWidth:true; implicitHeight:36; radius:8; color:Theme.surface; border.color:Theme.accent
+                        TextInput {
+                            id:pin; anchors.fill:parent; anchors.margins:8; color:Theme.fg
+                            maximumLength:bt.info.prompt==="key"?6:16
+                            validator:RegularExpressionValidator { regularExpression:bt.info.prompt==="key"?/[0-9]{1,6}/:/[ -~]{1,16}/ }
+                            onAccepted:bt.send("answer",null,text)
+                            Keys.onEscapePressed:bt.send("cancel")
+                            onVisibleChanged:if(!visible && activeFocus)q.forceActiveFocus()
+                        }
+                    }
+                    Pill { label:"Confirm"; selected:true; available:bt.info.prompt==="confirm"||pin.acceptableInput; onClicked:bt.send("answer",null,bt.info.prompt==="confirm"?"yes":pin.text) }
+                    Pill { label:"Decline"; onClicked:bt.send("cancel") }
+                }
+            }
+            Repeater {
+                model:bt.info.rows || []
+                Rectangle {
+                    required property var modelData
+                    id:device
+                    readonly property bool removing:bt.forgetting===modelData.path
+                    Layout.fillWidth:true; implicitHeight:62; radius:14; color:Theme.surface
+                    border.color:modelData.connected?Theme.accent:"transparent"
+                    RowLayout {
+                        anchors.fill:parent; anchors.margins:11; spacing:7
+                        Rectangle { width:7; height:7; radius:4; color:modelData.connected?Theme.accent:Theme.muted }
+                        ColumnLayout {
+                            Layout.fillWidth:true; spacing:3
+                            Text { text:device.removing?"Forget "+modelData.name+"?":modelData.name; textFormat:Text.PlainText; color:Theme.fg; font.bold:true; Layout.fillWidth:true; elide:Text.ElideRight }
+                            Text {
+                                text:(modelData.connected?"Connected":modelData.paired?"Paired":"Nearby")+" · "+modelData.address.slice(-5)+(modelData.battery>=0?" · "+modelData.battery+"%":"")
+                                color:modelData.connected?Theme.accent:Theme.muted; font.pixelSize:11; Layout.fillWidth:true; elide:Text.ElideRight
+                            }
+                        }
+                        Pill {
+                            available:!bt.busy; selected:!modelData.connected && !device.removing
+                            label:device.removing?"Forget":modelData.connected?"Disconnect":modelData.paired?"Connect":"Pair"
+                            onClicked:{
+                                bt.send(device.removing?"forget":modelData.connected?"disconnect":modelData.paired?"connect":"pair",modelData)
+                                bt.forgetting=""
+                            }
+                        }
+                        Pill { visible:modelData.paired; available:!bt.busy; label:device.removing?"Cancel":"×"; onClicked:bt.forgetting=device.removing?"":modelData.path }
+                    }
+                }
+            }
+        }
     }
     ColumnLayout {
         visible:q.page===6; Layout.fillWidth:true; spacing:12

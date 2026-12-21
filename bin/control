@@ -7,10 +7,7 @@ case "${1:-}" in
  walls) quickshell -p "$base/shell/shell.qml" ipc call dashboard walls || exec python3 "$base/bin/gallery.py" ;;
  studio) exec python3 "$base/bin/gallery.py" ;;
  launcher) exec fuzzel --config "$base/fuzzel.ini" ;;
- files)
-   if command -v fsearch >/dev/null; then exec fsearch; fi
-   if flatpak info io.github.cboxdoerfer.FSearch >/dev/null 2>&1; then exec flatpak run io.github.cboxdoerfer.FSearch; fi
-   exec python3 "$base/bin/find-files.py" ;;
+ files) exec python3 "$base/bin/find-files.py" ;;
  study) exec "$base/bin/study" ;;
  screenshot|screen)
    sleep .35

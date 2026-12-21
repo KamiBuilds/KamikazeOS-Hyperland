@@ -2,10 +2,8 @@
 set -eu
 base=$(dirname "$0")
 fail(){ notify-send "Study workspace" "$1" || echo "$1" >&2; exit 1; }
-if command -v packettracer >/dev/null; then pt=(packettracer)
-elif [[ -x /opt/pt/packettracer ]]; then pt=(/opt/pt/packettracer)
-elif [[ -x /opt/pt/bin/PacketTracer ]]; then pt=(/opt/pt/bin/PacketTracer)
-else fail "Install Packet Tracer first or add packettracer to PATH."; fi
+pt=("$base/packettracer")
+"$base/packettracer" --check >/dev/null || fail "Install Packet Tracer or save its full launcher path in $base/../packettracer.path"
 if command -v firefox >/dev/null; then browser=(firefox)
 elif flatpak info org.mozilla.firefox >/dev/null 2>&1; then browser=(flatpak run org.mozilla.firefox)
 else fail "Firefox is needed for the separate video window."; fi

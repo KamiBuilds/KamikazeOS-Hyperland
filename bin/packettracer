@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Resolve the installed Cisco launcher each time. Never source a desktop file.
+set -eu
+base=$(cd "$(dirname "$0")/.." && pwd)
+config="$base/packettracer.path"
+find_pt(){
+    local f dir
+    if [[ -s "$config" ]]; then
+        f=$(<"$config")
+        [[ "$f" == /* && -f "$f" && -x "$f" && ! "$f" -ef "$0" ]] || return 1
+        printf '%s\n' "$f"
+        return
+    fi
+    f=$(type -P packettracer || true)
+    if [[ -n "$f" && ! "$f" -ef "$0" ]]; then printf "%s\n" "$f"; return; fi
+    shopt -s nullglob nocaseglob
+    for dir in /opt/pt /opt/packettracer* /opt/cisco*packet*tracer* /opt/cisco/packettracer* /usr/local/pt "$HOME"/.local/opt/pt "$HOME"/.local/opt/packettracer* "$HOME"/PacketTracer*; do
+        for f in "$dir/packettracer" "$dir/PacketTracer" "$dir/bin/packettracer" "$dir/bin/PacketTracer"; do
+            if [[ -f "$f" && -x "$f" ]]; then printf '%s\n' "$f";return;fi
+        done
+    done
+    type -P PacketTracer
+}
+if ! app=$(find_pt); then
+    msg="Packet Tracer not found. Put the full executable path in $config"
+    echo "$msg" >&2
+    if [[ ${1:-} != --check ]];then notify-send "Study" "$msg" || true;fi
+    exit 1
+fi
+if [[ ${1:-} == --check ]];then printf '%s\n' "$app";exit;fi
+exec "$app" "$@"
