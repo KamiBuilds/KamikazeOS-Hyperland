@@ -16,7 +16,7 @@ ColumnLayout {
     readonly property int count:profiles.filter(p=>p.up).length
     signal execute(var args)
     spacing:12
-    FontLoader { id:icons; source:"../kitty/fonts/DepartureMonoNerdFontMono-Regular.otf" }
+    FontLoader { id:icons; source:Theme.iconFontUrl }
     Rectangle {
         Layout.fillWidth:true; implicitHeight:inner.implicitHeight+36
         color:Theme.surface; border.color:v.connected?v.ink:Theme.border; radius:23

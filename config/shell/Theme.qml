@@ -5,6 +5,7 @@ import Quickshell.Io
 Singleton {
     id: t
     readonly property string base: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/kamikazeos"
+    readonly property url iconFontUrl: "file://" + base.split("/").map(part => encodeURIComponent(part)).join("/") + "/kitty/fonts/DepartureMonoNerdFontMono-Regular.otf"
     property var palette: ({id:"midnight",label:"Midnight",accent:"#7ae0d8",bg:"#0b111c",panel:"#101a28",surface:"#1c2a3a",border:"#40596e",fg:"#dce8f4",muted:"#a8bbce",on:"#0b111c",available:[]})
     property color accent:palette.accent
     readonly property color bg:palette.bg

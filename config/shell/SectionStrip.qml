@@ -9,7 +9,7 @@ ColumnLayout {
     signal closeRequested()
     readonly property var names:["System","Wi-Fi & network","Homelab","Quick actions","Proxmox","Music","Audio outputs","Bluetooth","Wallpapers"]
     readonly property var glyphs:[0xf108,0xf1eb,0xf0ac,0xf013,0xf233,0xf001,0xf028,0xf293,0xf03e]
-    FontLoader { id:icons; source:"../kitty/fonts/DepartureMonoNerdFontMono-Regular.otf" }
+    FontLoader { id:icons; source:Theme.iconFontUrl }
     spacing:12
     RowLayout {
         Layout.fillWidth:true; spacing:2

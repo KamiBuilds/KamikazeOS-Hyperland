@@ -8,7 +8,7 @@ FocusScope {
     readonly property real cardW:Math.min(width*0.36, height*1.23,600)
     readonly property real cardH:cardW*0.59
     readonly property var chosen:cards[strip.currentIndex]||null
-    property string palette:""
+    property string selectedPalette:""
     signal commit(string url,string key)
     signal dismiss()
     signal studio()
@@ -21,11 +21,11 @@ FocusScope {
         let i=Math.max(0,rows.findIndex(c=>c.active))
         strip.currentIndex=i
         strip.positionViewAtIndex(i,ListView.Center)
-        palette=rows[i]?.palette||""
+        selectedPalette=rows[i]?.palette||""
         forceActiveFocus()
     }
     function applyNow() {
-        if(chosen && !busy && !strip.moving)commit(chosen.url,palette)
+        if(chosen && !busy && !strip.moving)commit(chosen.url,selectedPalette)
     }
     Keys.onLeftPressed:select(strip.currentIndex-1)
     Keys.onRightPressed:select(strip.currentIndex+1)
@@ -48,7 +48,7 @@ FocusScope {
         highlightMoveDuration:310; highlightMoveVelocity:-1
         snapMode:ListView.SnapOneItem
         cacheBuffer:Math.round(width*0.45)
-        onCurrentIndexChanged:deck.palette=deck.cards[currentIndex]?.palette||""
+        onCurrentIndexChanged:deck.selectedPalette=deck.cards[currentIndex]?.palette||""
         delegate:Item {
             id:slot
             required property int index
@@ -101,8 +101,8 @@ FocusScope {
                 Rectangle {
                     required property var modelData
                     y:5;width:24;height:24;radius:12;color:modelData.accent
-                    border.width:deck.palette===modelData.id?3:0; border.color:Theme.fg
-                    MouseArea { anchors.fill:parent; cursorShape:Qt.PointingHandCursor; onClicked:deck.palette=modelData.id }
+                    border.width:deck.selectedPalette===modelData.id?3:0; border.color:Theme.fg
+                    MouseArea { anchors.fill:parent; cursorShape:Qt.PointingHandCursor; onClicked:deck.selectedPalette=modelData.id }
                 }
             }
         }
