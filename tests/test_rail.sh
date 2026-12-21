@@ -8,12 +8,13 @@ export XDG_CONFIG_HOME="$HOME/.config"
 mkdir -p "$HOME/.config/kamikazeos"
 cp -r bin "$HOME/.config/kamikazeos/"
 echo lua > "$HOME/.config/kamikazeos/config-format"
-for x in hyprctl firefox packettracer grim slurp wl-copy satty fsearch;do
+for x in hyprctl firefox packettracer grim slurp wl-copy python3 fsearch;do
 cat > "$temp/$x" <<'MOCK'
 #!/bin/bash
 echo "$(basename "$0") $*" >> "$LOG"
 case "$(basename "$0")" in
 hyprctl) echo '{"id":5}';;
+python3) if [[ $1 == -c ]];then exec /usr/bin/python3 "$@";fi;;
 slurp) echo '20,25 300x200';;
 grim) touch "${!#}";;
 esac
@@ -27,6 +28,7 @@ bin/control files
 grep -q 'firefox --new-window' "$LOG"
 grep -q packettracer "$LOG"
 grep -q fsearch "$LOG"
-[[ $(grep -c '^satty ' "$LOG") == 2 ]]
+grep -q '^python3 .*capture.py screenshot$' "$LOG"
+grep -q '^python3 .*capture.py screen$' "$LOG"
 if bin/control workspace 6; then exit 1;fi
 echo 'Mock rail shortcuts passed'

@@ -14,13 +14,7 @@ case "${1:-}" in
  study) exec "$base/bin/study" ;;
  screenshot|screen)
    sleep .35
-   mkdir -p "$HOME/Pictures/Screenshots"
-   out="$HOME/Pictures/Screenshots/Kami-$(date +%Y%m%d-%H%M%S-%N).png"
-   if [[ $1 == screenshot ]]; then region=$(slurp) || exit 0; grim -g "$region" "$out"; else grim "$out"; fi
-   wl-copy --type image/png < "$out" || true
-   if command -v satty >/dev/null; then exec satty --filename "$out" --output-filename "${out%.png}-edited.png"; fi
-   if command -v swappy >/dev/null; then exec swappy -f "$out" -o "${out%.png}-edited.png"; fi
-   notify-send "Screenshot saved and copied" "$out" || true ;;
+   exec python3 "$base/bin/capture.py" "$1" ;;
  lock) exec hyprlock --config "$base/hypr/hyprlock.conf" ;;
  game)
    # Toggle only visual effects for the current session; reload restores defaults.

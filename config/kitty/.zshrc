@@ -6,18 +6,17 @@ unfunction fastfetch 2>/dev/null || true
 function kamifetch {
     local sprite=""
     if (( $+commands[pokemon-colorscripts] )); then
-        sprite="$(command pokemon-colorscripts -n arcanine --no-title 2>/dev/null)" || sprite=""
+        sprite="$(command pokemon-colorscripts -n arcanine --shiny --no-title 2>/dev/null)" || sprite=""
     elif [[ -x "$HOME/.local/bin/pokemon-colorscripts" ]]; then
-        sprite="$("$HOME/.local/bin/pokemon-colorscripts" -n arcanine --no-title 2>/dev/null)" || sprite=""
+        sprite="$("$HOME/.local/bin/pokemon-colorscripts" -n arcanine --shiny --no-title 2>/dev/null)" || sprite=""
     fi
-    if [[ -z "$sprite" && -r "$KAMI_ROOT/kitty/arcanine.ansi" ]]; then
-        sprite="$(<"$KAMI_ROOT/kitty/arcanine.ansi")"
+    if [[ -z "$sprite" && -r "$KAMI_ROOT/kitty/arcanine-shiny.ansi" ]]; then
+        sprite="$(<"$KAMI_ROOT/kitty/arcanine-shiny.ansi")"
     fi
     if [[ -n "$sprite" ]]; then
-        if (( COLUMNS >= 85 )); then
-            print -r -- "$sprite" | command fastfetch --config "$KAMI_ROOT/kitty/fetch.jsonc" --file-raw - --pipe false && return
-        else
-            print -r -- "$sprite"
+        local stats
+        if stats="$(command fastfetch --config "$KAMI_ROOT/kitty/fetch.jsonc" --logo none --pipe false)"; then
+            printf '%s\0%s' "$sprite" "$stats" | python3 "$KAMI_ROOT/bin/fetch-layout.py" "${COLUMNS:-80}" && return
         fi
     fi
     command fastfetch --config "$KAMI_ROOT/kitty/fetch.jsonc" --logo none

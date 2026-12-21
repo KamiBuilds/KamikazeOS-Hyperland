@@ -69,7 +69,43 @@ Scope {
         deck.message=""
         wallIndex.running=true
     }
+    property string toastMessage:""
+    Timer { id:expiry; interval:2000; onTriggered:root.toastMessage="" }
+    PanelWindow {
+        visible:root.toastMessage.length>0
+        anchors { top:true; right:true }
+        margins { top:60; right:14 }
+        implicitHeight:56
+        implicitWidth:Math.min(420,toastLabel.implicitWidth+64)
+        color:"transparent"
+        exclusionMode:ExclusionMode.Ignore
+        WlrLayershell.namespace:"kami-feedback"
+        WlrLayershell.layer:WlrLayer.Overlay
+        mask:Region {}
+        Rectangle {
+            anchors.fill:parent; radius:16; color:Theme.glass; border.color:Theme.border
+            Rectangle { x:14; y:14; width:4; height:28; radius:2; color:Theme.accent }
+            Text {
+                id:toastLabel; anchors.verticalCenter:parent.verticalCenter; x:32
+                width:parent.width-48; elide:Text.ElideRight; textFormat:Text.PlainText
+                text:root.toastMessage; font.pixelSize:14; font.weight:Font.DemiBold; color:Theme.fg
+            }
+        }
+    }
+    property var forecast:({})
+    Process {
+        id:weatherJob
+        command:["timeout","12","python3",root.base+"/bin/weather.py"]
+        stdout:StdioCollector {
+            onStreamFinished:{
+                try { root.forecast=JSON.parse(text) }
+                catch(e) { root.forecast={error:"Forecast unavailable"} }
+            }
+        }
+    }
+    Timer { interval:900000; repeat:true; triggeredOnStart:true; running:root.opened&&root.tab===8; onTriggered:if(!weatherJob.running)weatherJob.running=true }
     IpcHandler {
+        function notify(message:string): void { root.toastMessage=message; expiry.restart() }
         target:"dashboard"
         function toggle(): void { if(chooser.visible)chooser.visible=false;else root.toggle(null) }
         function walls(): void { root.openWalls(null) }
@@ -157,7 +193,7 @@ Scope {
                 onDropped: drop=>{
                     let url=drop.hasUrls?String(drop.urls[0]):String(drop.text||"").trim()
                     if (/^(file:\/\/|https:\/\/)/.test(url)) {
-                        Quickshell.execDetached(["python3",root.base+"/bin/gallery.py",url])
+                        Quickshell.execDetached(["python3",root.base+"/bin/feedback.py",url])
                         drop.accept(Qt.CopyAction)
                     }
                 }
@@ -201,6 +237,43 @@ Scope {
                         id:body
                         width:parent.width; spacing:13
                         NumberAnimation { id:tabAnimation; target:body; property:"opacity"; from:0.25; to:1; duration:220; easing.type:Easing.OutCubic }
+                        ColumnLayout {
+                            visible:root.tab===8; Layout.fillWidth:true; spacing:12
+                            Text {
+                                Layout.fillWidth:true; elide:Text.ElideRight; textFormat:Text.PlainText
+                                text:root.forecast.error || (root.forecast.city ? root.forecast.city+"    /    "+root.forecast.time : "Checking weather…")
+                                color:Theme.fg; font.pixelSize:16
+                            }
+                            Rectangle {
+                                visible:!!root.forecast.days; Layout.fillWidth:true; implicitHeight:104
+                                radius:16; color:Theme.surface
+                                RowLayout {
+                                    anchors.fill:parent; anchors.margins:16; spacing:22
+                                    Text { text:(root.forecast.temp??"–")+"°"; font.pixelSize:54; color:Theme.accent }
+                                    Column {
+                                        spacing:5
+                                        Text { text:root.forecast.summary||""; color:Theme.fg; font.pixelSize:18 }
+                                        Text { text:"Feels like "+(root.forecast.feels??"–")+" °C"; color:Theme.muted }
+                                        Text { text:"Wind "+(root.forecast.wind??"–")+" km/h   ·   Humidity "+(root.forecast.humidity??"–")+"%"; color:Theme.muted }
+                                    }
+                                }
+                            }
+                            Repeater {
+                                model:root.forecast.days||[]
+                                RowLayout {
+                                    required property var modelData
+                                    Layout.fillWidth:true; spacing:14
+                                    Text { Layout.preferredWidth:54; text:modelData.day; color:Theme.fg; font.bold:true }
+                                    Text { Layout.fillWidth:true; elide:Text.ElideRight; text:modelData.summary; color:Theme.muted }
+                                    Text { text:modelData.rain===null?"—":modelData.rain+"%"; color:Theme.accent }
+                                    Text { Layout.preferredWidth:82; horizontalAlignment:Text.AlignRight; text:modelData.low+"°  /  "+modelData.high+"°"; color:Theme.fg }
+                                }
+                            }
+                            RowLayout {
+                                Text { Layout.fillWidth:true; text:"Open-Meteo   ·   Rain chance   /   Low & high"; color:Theme.muted; font.pixelSize:11 }
+                                Pill { label:weatherJob.running?"Loading…":"Refresh"; available:!weatherJob.running; onClicked:weatherJob.running=true }
+                            }
+                        }
                         Lab { visible:root.tab===4; Layout.fillWidth:true; info:root.cluster; onManage:guest=>{root.opened=false;guestProc.command=["python3",root.base+"/bin/power.py"].concat(guest);guestProc.running=true}; onRefresh:pve.running=true; onSetup:{root.opened=false;setupPve.running=true} }
                         MusicCard {
                             id:musicCard
@@ -224,7 +297,6 @@ Scope {
                         RowLayout {
                             visible:root.tab===3
                             Pill { label:"Terminal"; onClicked:root.action(["terminal"]) }
-                            Pill { label:"Edit desktop"; onClicked:{root.opened=false;desk.editing=true} }
                             Pill { label:"Lock"; onClicked:{root.opened=false;root.action(["lock"])} }
                         }
                         QuickControls {
@@ -343,5 +415,5 @@ Scope {
             }
         }
     }
-    Desktop { id:desk }
+
 }

@@ -7,9 +7,9 @@ state="${XDG_STATE_HOME:-$HOME/.local/state}/kamikazeos"
 mkdir -p "$state"
 backup=$(mktemp -d "$state/before-cleanup.XXXXXXXX")
 echo "Backup: $backup"
-for file in bin/{metrics,pve,power}.py kitty/.zshrc shell/{Desktop,SectionStrip,QuickControls,shell}.qml; do
+for file in bin/{metrics,pve,power,fetch-layout,weather,feedback,capture}.py bin/control kitty/.zshrc shell/{Desktop,SectionStrip,QuickControls,shell}.qml; do
     mkdir -p "$backup/$(dirname "$file")"
-    cp -a "$base/$file" "$backup/$file"
+    if [[ -e "$base/$file" ]]; then cp -a "$base/$file" "$backup/$file"; fi
     src=config/$file
     if [[ "$file" == bin/* ]]; then src=$file; fi
     install -m "$(stat -c %a "$src")" "$src" "$base/$file"
@@ -31,6 +31,10 @@ for ext in lua conf; do
     file="$cfg/hyprland.$ext"
     [[ -f "$file" ]] || continue
     cp -a "$file" "$backup/"
+    if ! grep -qi 'Super_L' "$file"; then
+        printf '\n' >> "$file"
+        grep 'Super_L' "config/hypr/hyprland.$ext" >> "$file"
+    fi
     if ! grep -q 'no_update_news' "$file"; then
         if [[ "$ext" == lua ]]; then
             printf '\nhl.config({ecosystem={no_update_news=true}})\n' >> "$file"

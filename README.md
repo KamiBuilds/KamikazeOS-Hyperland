@@ -51,12 +51,14 @@ cp -a config/shell/. ~/.config/kamikazeos/shell/
 | Super + F / V / Q | Toggle fullscreen / float / close window |
 | Super + E / B | Open Dolphin / Google in the default browser |
 | Super + S | Search files |
-| Super + Shift + S / Print | Capture a region / full screen |
+| Super + Shift + S / Print | Edit a region / full screen |
 | Super + G | Toggle reduced effects for gaming |
 | Super + L / Shift + Super + E | Lock / exit the session |
 | Media volume and brightness keys | Adjust output, mute or change brightness |
 
-Use F11 for Firefox’s own fullscreen. Run `bash extras.sh` for optional Satty or Swappy screenshot editing and FSearch through Flathub when available.
+Use F11 for Firefox’s own fullscreen. Tap **left Super** by itself to open or close the dashboard. Super+D still works. A custom Super_L binding takes precedence during updates.
+
+**Print** opens the full desktop in Capture. **Super+Shift+S** selects a region. Draw with Pen or Box, choose color and width, and undo with Ctrl+Z. Save (Ctrl+S) writes a PNG to `~/Pictures/Screenshots`. Copy image (Ctrl+C) places PNG data on the clipboard. Save + copy (Ctrl+Enter) does both. Esc discards the capture. Requires grim, slurp, wl-clipboard, python3-pillow and python3-pyqt6. The editor uses the current palette and does not require Satty or Swappy.
 
 ### Optional Afterglow login
 
@@ -67,7 +69,7 @@ Run `bash login.sh check` first. On Qt 6 SDDM, run `bash login.sh preview` with 
 | Component | What it does |
 |---|---|
 | Quickshell | Five workspace buttons and one dropdown for media, sound, Wi-Fi, Bluetooth, system meters, homelab, Proxmox and settings |
-| Kitty + Zsh | Separate 72% opacity profile with DepartureMono Nerd Font Mono. Run `kamifetch` for pixel Arcanine, or `kamistats` for meters |
+| Kitty + Zsh | Separate 72% opacity profile with DepartureMono Nerd Font Mono. Run `kamifetch` for shiny pixel Arcanine, or `kamistats` for meters |
 | Fastfetch, btop and duf | CPU, memory, uptime, root disk and mounted filesystem usage |
 | Playerctl and PulseAudio utilities | Playback and volume controls for compatible players and audio devices |
 | NetworkManager and OpenSSH integration | Saved VPN profiles, optional Cisco client and guest SSH sessions |
@@ -100,11 +102,15 @@ Both desktops share the local connection. [PKCE](https://developer.spotify.com/d
 
 ## Desktop and homelab update
 
-From the repository folder run `bash update-desktop.sh` after pulling changes on an existing installation. This backs up affected files, replaces the managed shell components, helpers and private Zsh profile, and removes the retired service from your local list. Log out and back in afterwards. The clock stays editable. The note overlay and extra wallpaper panel are gone.
+From the repository folder run `bash update-desktop.sh` after pulling changes on an existing installation. This backs up affected files, replaces the managed shell components, helpers and private Zsh profile, and removes the retired service from your local list. Log out and back in afterwards. The top bar keeps the time. The desktop clock and note overlays are gone.
+
+Open the cloud icon for [Open-Meteo](https://open-meteo.com/) weather. The forecast defaults to Den Haag and refreshes on opening and every 15 minutes while visible. Run `python3 ~/.config/kamikazeos/bin/weather.py "Rotterdam"` to save the first matching city locally, then click Refresh. City search sends the name to Open-Meteo and forecasts send coordinates. No GPS lookup.
+
+Drop a local image or direct HTTPS image on the rail to import it into the carousel without opening the gallery. Imports are stored as JPEG under `~/.config/kamikazeos/wallpapers`. Quickshell confirmations expire after two seconds.
 
 Open **Homelab → Edit servers**. Enter each full HTTP or HTTPS address, enable its checkbox and save. Use trusted LAN or VPN addresses without credentials. Checks run on opening Homelab, every 30 seconds while visible and on Refresh. Up means 2xx. Redirects and login challenges get their own labels. Down indicates 5xx or connection failure from this laptop. TLS and other client errors are shown separately. Requests use HEAD with GET fallback for 405 and 501, without following redirects. No private addresses ship in the repository.
 
-For the Fastfetch sprite use [pokemon-colorscripts](https://gitlab.com/phoneybadger/pokemon-colorscripts) on PATH. If missing, run `bash arcanine.sh` after install. The updater does this automatically. It fetches the artwork from GitLab once, without executing upstream scripts. If unavailable, Fastfetch shows text until the sprite is installed.
+For the shiny Arcanine sprite use [pokemon-colorscripts](https://gitlab.com/phoneybadger/pokemon-colorscripts) on PATH. If missing, run `bash arcanine.sh` after install. The updater does this automatically. It fetches the artwork from GitLab once, without executing upstream scripts. If unavailable, Fastfetch shows text until the sprite is installed.
 
 ## Wallpapers
 

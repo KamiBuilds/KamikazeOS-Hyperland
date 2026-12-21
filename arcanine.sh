@@ -7,11 +7,11 @@ if command -v pokemon-colorscripts >/dev/null || [[ -x "$HOME/.local/bin/pokemon
   exit 0
 fi
 [[ -d "$dest" ]] || exit 1
-[[ ! -s "$dest/arcanine.ansi" ]] || exit 0
+[[ ! -s "$dest/arcanine-shiny.ansi" ]] || exit 0
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 git clone --depth 1 --quiet https://gitlab.com/phoneybadger/pokemon-colorscripts.git "$temp/art"
-python3 - "$temp/art/colorscripts/small/regular" "$dest" <<'PY'
+python3 - "$temp/art/colorscripts/small/shiny" "$dest" <<'PY'
 import os,pathlib,re,sys,tempfile
 src,dst=map(pathlib.Path,sys.argv[1:])
 files=[p for p in src.iterdir() if p.stem.lower()=='arcanine' and not p.is_symlink()]
@@ -24,5 +24,5 @@ if not plain.strip() or any(not (c.isprintable() or c=='\n') for c in plain):
     raise SystemExit('Unsupported sprite format.')
 with tempfile.NamedTemporaryFile(mode='w',dir=dst,delete=False) as f:
     f.write(text.rstrip('\n')+'\x1b[0m\n')
-os.replace(f.name,dst/'arcanine.ansi')
+os.replace(f.name,dst/'arcanine-shiny.ansi')
 PY
