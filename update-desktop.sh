@@ -14,6 +14,11 @@ for file in bin/{metrics,pve,power,fetch-layout,weather,feedback,capture}.py bin
     if [[ "$file" == bin/* ]]; then src=$file; fi
     install -m "$(stat -c %a "$src")" "$src" "$base/$file"
 done
+# Migrate only the previous default without replacing the live palette.
+if grep -qx 'confirm_os_window_close 1' "$base/kitty/kitty.conf"; then
+    cp -a "$base/kitty/kitty.conf" "$backup/kitty/kitty.conf"
+    sed -i 's/^confirm_os_window_close 1$/confirm_os_window_close 0/' "$base/kitty/kitty.conf"
+fi
 cp -a "$base/services.json" "$backup/"
 python3 - "$base/services.json" <<'PY'
 import sys,json,pathlib,tempfile,os
