@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")"
+base="${XDG_CONFIG_HOME:-$HOME/.config}/kamikazeos"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/kamikazeos"
+[[ -d "$base/shell" && -d "$base/bin" && -d "$base/kitty" ]] || { echo "Install the desktop first."; exit 1; }
+mkdir -p "$state"
+backup=$(mktemp -d "$state/before-cleanup.XXXXXXXX")
+echo "Backup: $backup"
+for file in bin/{metrics,pve,power}.py kitty/.zshrc shell/{Desktop,SectionStrip,QuickControls,shell}.qml; do
+    mkdir -p "$backup/$(dirname "$file")"
+    cp -a "$base/$file" "$backup/$file"
+    src=config/$file
+    if [[ "$file" == bin/* ]]; then src=$file; fi
+    install -m "$(stat -c %a "$src")" "$src" "$base/$file"
+done
+cp -a "$base/services.json" "$backup/"
+python3 - "$base/services.json" <<'PY'
+import sys,json,pathlib,tempfile,os
+p=pathlib.Path(sys.argv[1])
+rows=json.loads(p.read_text())
+assert isinstance(rows,list)
+kept=[r for r in rows if str(r.get("name","")).strip().casefold()!="pterodactyl"]
+if kept!=rows:
+    with tempfile.NamedTemporaryFile(mode="w",dir=p.parent,delete=False) as f:
+        json.dump(kept,f,indent=2)
+    os.replace(f.name,p)
+PY
+cfg="$HOME/.config/hypr"
+for ext in lua conf; do
+    file="$cfg/hyprland.$ext"
+    [[ -f "$file" ]] || continue
+    cp -a "$file" "$backup/"
+    if ! grep -q 'no_update_news' "$file"; then
+        if [[ "$ext" == lua ]]; then
+            printf '\nhl.config({ecosystem={no_update_news=true}})\n' >> "$file"
+        else
+            printf '\necosystem {\n    no_update_news = true\n}\n' >> "$file"
+        fi
+    fi
+done
+bash arcanine.sh || echo 'Sprite unavailable. Retry bash arcanine.sh later.'
+echo "Updated. Log out and back in to reload all components."

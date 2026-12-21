@@ -49,26 +49,95 @@ def collect():
                 if val.isdigit(): temps.append(int(val)/1000)
     # Avoid polling nvidia-smi continuously: it can wake the discrete GPU.
     return dict(cpu=percentage((c2[0]-c1[0])-(c2[1]-c1[1]),c2[0]-c1[0]),ram=percentage(used,total),ramText=f"{gib(used)} / {gib(total)} GiB",disks=disks,interface=iface or "Offline",ip=ip,vpn=vpn,rx=round(max(0,b[0]-a[0])/dt/1024,1),tx=round(max(0,b[1]-a[1])/dt/1024,1),battery=int(cap) if cap.isdigit() else -1,temperature=round(max(temps)) if temps else None,host=socket.gethostname(),kernel=os.uname().release)
-def probe(item):
-    name=str(item.get("name","Service")); url=str(item.get("url",""))
-    if not item.get("enabled") or not url: return dict(name=name,status="Not configured",url="")
+def valid_url(value):
     try:
-        p=urllib.parse.urlsplit(url)
-        if p.scheme not in ("http","https") or not p.hostname or p.username or p.password: raise ValueError()
-        req=urllib.request.Request(url,method="HEAD",headers={"User-Agent":"KamikazeOS-monitor/1"})
-        # Do not follow redirects to unrelated services.
-        class NoRedirect(urllib.request.HTTPRedirectHandler):
-            def redirect_request(self,*args,**kwargs): return None
-        opener=urllib.request.build_opener(NoRedirect())
-        with opener.open(req,timeout=3) as r: code=r.status
-    except urllib.error.HTTPError as e: code=e.code
-    except (OSError,ValueError,urllib.error.URLError): return dict(name=name,status="Unreachable",url=url)
-    return dict(name=name,status=("HTTP "+str(code)),url=url)
+        p=urllib.parse.urlsplit(value)
+        return bool(p.scheme in ('http','https') and p.hostname and p.username is None and
+                    p.password is None and (p.port is None or p.port > 0) and
+                    not any(ch.isspace() for ch in value))
+    except ValueError:
+        return False
+
+def probe(item):
+    import http.client, ssl
+    name=str(item.get('name','Service'))
+    url=str(item.get('url','')).strip()
+    def row(health,status):
+        return dict(name=name,health=health,status=status)
+    if not item.get('enabled') or not url:
+        return row('Off','Not configured')
+    if not valid_url(url):
+        return row('Invalid URL','Unreachable')
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self,*args,**kwargs): return None
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+    try:
+        for method in ('HEAD','GET'):
+            req=urllib.request.Request(url,method=method,headers={'User-Agent':'KamikazeOS-monitor/2'})
+            try:
+                with opener.open(req,timeout=3) as response:
+                    code=response.status
+            except urllib.error.HTTPError as error:
+                code=error.code
+                error.close()
+            if code not in (405,501): break
+    except (OSError,ValueError,urllib.error.URLError,http.client.HTTPException) as error:
+        cause=getattr(error,'reason',error)
+        if isinstance(cause,ssl.SSLError):return row('TLS error','Check certificate')
+        if isinstance(cause,socket.gaierror):return row('Down','DNS failed')
+        if isinstance(cause,TimeoutError):return row('Down','Timeout')
+        return row('Down','Unreachable')
+    health=('Up' if 200<=code<300 else 'Redirect' if 300<=code<400 else
+            'Protected' if code in (401,403) else 'Down' if code>=500 else 'Check URL')
+    return row(health,'HTTP '+str(code))
+
+def entries():
+    items=json.loads((BASE/'services.json').read_text())
+    if not isinstance(items,list) or not all(isinstance(x,dict) for x in items):
+        raise ValueError('Expected a list of endpoints')
+    return [x for x in items if str(x.get('name','')).strip().casefold()!='pterodactyl']
+
 def services():
-    try: entries=json.loads((BASE/"services.json").read_text())
-    except (OSError,ValueError): entries=[]
-    entries=[x for x in entries if isinstance(x,dict)][:12] if isinstance(entries,list) else []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool: return list(pool.map(probe,entries))
+    try: items=entries()
+    except (OSError,ValueError):return [dict(name='services.json',health='Error',status='Check file')]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        return list(pool.map(probe,items[:12]))
+
+def edit():
+    import tempfile,tkinter as tk
+    from tkinter import ttk,messagebox
+    w=tk.Tk()
+    w.title('KamikazeOS / HTTP servers')
+    w.bind('<Escape>',lambda e:w.destroy())
+    try: items=entries()
+    except (OSError,ValueError):
+        messagebox.showerror('Homelab','Repair services.json before editing.');w.destroy();return
+    f=ttk.Frame(w,padding=16);f.pack()
+    ttk.Label(f,text='Enable each address you want to check. Leave unused rows blank.').grid(row=0,column=0,columnspan=2)
+    ttk.Button(f,text='× Close',command=w.destroy).grid(row=0,column=2)
+    rows=[]
+    for i in range(12):
+        item=items[i] if i<len(items) else {}
+        on=tk.BooleanVar(value=item.get('enabled',False))
+        ttk.Checkbutton(f,variable=on).grid(row=i+1,column=0)
+        name=ttk.Entry(f,width=18);name.insert(0,item.get('name',''));name.grid(row=i+1,column=1,pady=3)
+        url=ttk.Entry(f,width=44);url.insert(0,item.get('url',''));url.grid(row=i+1,column=2,padx=6)
+        rows.append((on,name,url,item))
+    def save():
+        result=[]
+        for on,n,u,old in rows:
+            name,url=n.get().strip(),u.get().strip()
+            if not name and not url and not on.get():continue
+            if not name or ((url or on.get()) and not valid_url(url)):
+                return messagebox.showerror('Check endpoint','Use a name and a full http:// or https:// URL without credentials.')
+            result.append(dict(old,name=name,url=url,enabled=on.get()))
+        with tempfile.NamedTemporaryFile(mode='w',dir=BASE,delete=False) as out:
+            json.dump(result+items[12:],out,indent=2)
+        os.replace(out.name,BASE/'services.json')
+        w.destroy()
+    ttk.Button(f,text='Save servers',command=save).grid(row=14,column=1,pady=10)
+    w.mainloop()
+
 def fetch():
     d=collect(); width=42
     print("\033[38;2;122;224;216m╭"+"─"*width+"╮")
@@ -86,5 +155,6 @@ def fetch():
     print("\033[38;2;122;224;216m╰"+"─"*width+"╯\033[0m")
 if __name__=="__main__":
     mode=sys.argv[1] if len(sys.argv)>1 else "metrics"
-    if mode=="fetch": fetch()
+    if mode=="edit": edit()
+    elif mode=="fetch": fetch()
     else: print(json.dumps(services() if mode=="services" else collect()))

@@ -35,7 +35,10 @@ def check(c):
 def setup():
     import tkinter as tk
     from tkinter import ttk,filedialog,messagebox
-    w=tk.Tk();w.title('KamikazeOS  /  Proxmox');f=ttk.Frame(w,padding=24);f.pack()
+    w=tk.Tk();w.title('KamikazeOS  /  Proxmox')
+    w.bind('<Escape>',lambda e:w.destroy())
+    ttk.Button(w,text='× Close',command=w.destroy).pack(anchor='e',padx=12,pady=8)
+    f=ttk.Frame(w,padding=24);f.pack()
     old=read();fields={}
     for i,(k,label,hint) in enumerate([('url','HTTPS server','https://pve.example.net:8006'),('id','Token ID','kami@pve!desktop'),('secret','Token secret','Stored locally with owner-only permissions'),('ca','Optional CA certificate','Leave blank for system trust')]):
         ttk.Label(f,text=label).grid(row=i*3,column=0,sticky='w')

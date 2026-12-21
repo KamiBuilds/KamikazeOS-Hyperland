@@ -7,14 +7,14 @@ ColumnLayout {
     required property int current
     signal pick(int page)
     signal closeRequested()
-    readonly property var names:["System","Wi-Fi & network","Homelab","Quick actions","Proxmox","Music","Audio outputs","Bluetooth","Wallpapers"]
-    readonly property var glyphs:[0xf108,0xf1eb,0xf0ac,0xf013,0xf233,0xf001,0xf028,0xf293,0xf03e]
+    readonly property var names:["System","Wi-Fi & network","Homelab","Quick actions","Proxmox","Music","Audio outputs","Bluetooth"]
+    readonly property var glyphs:[0xf108,0xf1eb,0xf0ac,0xf013,0xf233,0xf001,0xf028,0xf293]
     FontLoader { id:icons; source:Theme.iconFontUrl }
     spacing:12
     RowLayout {
         Layout.fillWidth:true; spacing:2
         Repeater {
-            model:[5,6,1,7,0,2,4,8,3]
+            model:[5,6,1,7,0,2,4,3]
             Rectangle {
                 id:tile
                 required property int modelData

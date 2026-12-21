@@ -20,11 +20,7 @@ PanelWindow {
         location:"file://"+Theme.base+"/desktop.ini"
         property real cx:0.72
         property real cy:0.34
-        property real nx:0.12
-        property real ny:0.56
-        property string note:"Kami, what are we building today?"
         property bool showClock:true
-        property bool showNote:true
     }
     Item { id:empty; width:0; height:0 }
     Rectangle {
@@ -50,27 +46,11 @@ PanelWindow {
             }
         }
         Rectangle {
-            id:noteBox; visible:prefs.showNote
-            width:320; height:176; radius:20; color:Theme.glass; border.color:Theme.border
-            x:prefs.nx*Math.max(0,canvas.width-width); y:prefs.ny*Math.max(0,canvas.height-height-80)
-            Text { x:18;y:14;text:desk.editing?"⠿  DRAG HERE":"NOTE";font.letterSpacing:2;color:Theme.accent }
-            MouseArea {
-                width:parent.width;height:42; enabled:desk.editing;drag.target:noteBox
-                drag.minimumX:0;drag.maximumX:canvas.width-noteBox.width;drag.minimumY:0;drag.maximumY:canvas.height-noteBox.height-80
-                onReleased:{prefs.nx=noteBox.x/Math.max(1,drag.maximumX);prefs.ny=noteBox.y/Math.max(1,drag.maximumY)}
-            }
-            ScrollView {
-                x:14;y:43;width:292;height:120;clip:true
-                TextArea { text:prefs.note; onTextChanged:if(desk.editing)prefs.note=text; readOnly:!desk.editing; wrapMode:TextEdit.Wrap; font.pixelSize:19;color:Theme.fg;background:null;Keys.onEscapePressed:desk.editing=false }
-            }
-        }
-        Rectangle {
             visible:desk.editing; anchors.horizontalCenter:parent.horizontalCenter;anchors.bottom:parent.bottom;anchors.bottomMargin:12
             width:tools.implicitWidth+30;height:58;radius:24;color:Theme.panel
             Row {
                 id:tools;anchors.centerIn:parent;spacing:9
                 Pill { label:"Clock";selected:prefs.showClock;onClicked:prefs.showClock=!prefs.showClock }
-                Pill { label:"Message";selected:prefs.showNote;onClicked:prefs.showNote=!prefs.showNote }
                 Pill { label:"Done";selected:true;onClicked:{prefs.sync();desk.editing=false} }
             }
         }

@@ -42,6 +42,8 @@ def main():
     import tkinter as tk
     from tkinter import ttk,messagebox
     w=tk.Tk();w.title('KamikazeOS  /  Proxmox');w.withdraw()
+    w.bind('<Escape>',lambda e:w.destroy())
+    ttk.Button(w,text='× Close',command=w.destroy).pack(anchor='e',padx=12,pady=8)
     c=pve.read()
     if 'error' in c:return messagebox.showinfo('Proxmox','Connect through Setup first.')
     result=pve.check(c)

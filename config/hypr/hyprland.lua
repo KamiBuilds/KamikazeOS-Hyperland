@@ -47,3 +47,5 @@ exec("SUPER + S",control.." files")
 exec("SUPER + T",control.." study")
 exec("Print",control.." screen")
 hl.layer_rule({match={namespace="kami-carousel"},blur=true,ignore_alpha=0.15})
+
+hl.config({ecosystem={no_update_news=true}})

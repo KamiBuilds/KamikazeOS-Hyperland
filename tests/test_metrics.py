@@ -26,4 +26,26 @@ class Tests(unittest.TestCase):
             d=m.probe({"name":"local","url":f"http://127.0.0.1:{server.server_port}","enabled":True})
             self.assertEqual(d["status"],"HTTP 204")
         finally: server.shutdown(); server.server_close()
+    def test_http_states(self):
+        class Service(Handler):
+            def do_HEAD(self):
+                code=int(self.path[1:])
+                self.send_response(code)
+                if code==302:self.send_header('Location','/503')
+                self.end_headers()
+            def do_GET(self):
+                self.send_response(200);self.end_headers()
+        with HTTPServer(('127.0.0.1',0),Service) as server:
+            thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            try:
+                for code,state in [(204,'Up'),(302,'Redirect'),(401,'Protected'),(403,'Protected'),(404,'Check URL'),(405,'Up'),(501,'Up'),(503,'Down')]:
+                    row=m.probe(dict(enabled=True,url=f'http://127.0.0.1:{server.server_port}/{code}'))
+                    self.assertEqual(row['health'],state)
+            finally:server.shutdown();thread.join()
+        self.assertEqual(m.probe(dict(enabled=True,url=f'http://127.0.0.1:{server.server_port}'))['health'],'Down')
+    def test_legacy_services(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp, patch.object(m,'BASE',pathlib.Path(tmp)):
+            (m.BASE/'services.json').write_text('[{"name":"Pterodactyl"},{"name":"Gitea"}]')
+            self.assertEqual([x['name'] for x in m.services()],['Gitea'])
 if __name__=="__main__": unittest.main()

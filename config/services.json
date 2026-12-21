@@ -1,7 +1,22 @@
 [
-  {"name":"Proxmox","url":"","enabled":false},
-  {"name":"Cisco CML","url":"","enabled":false},
-  {"name":"Jellyfin","url":"","enabled":false},
-  {"name":"Gitea","url":"","enabled":false},
-  {"name":"Pterodactyl","url":"","enabled":false}
+  {
+    "name": "Proxmox",
+    "url": "",
+    "enabled": false
+  },
+  {
+    "name": "Cisco CML",
+    "url": "",
+    "enabled": false
+  },
+  {
+    "name": "Jellyfin",
+    "url": "",
+    "enabled": false
+  },
+  {
+    "name": "Gitea",
+    "url": "",
+    "enabled": false
+  }
 ]

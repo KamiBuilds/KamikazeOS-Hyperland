@@ -6,8 +6,6 @@ ColumnLayout {
     property var desktopData:({audio:[],network:{wifi:false,wifiAvailable:false,ssid:"",bluetooth:false,btAvailable:false,devices:[]},media:{available:false,title:"Nothing playing",artist:"",art:"",playing:false,volume:0,position:0,length:0,player:""}})
     property string feedback:""
     signal command(var args)
-    signal changeTheme(string id)
-    signal getWallpaper(string id)
     spacing:12
     required property int page
     readonly property var net:desktopData.network
@@ -59,22 +57,6 @@ ColumnLayout {
                     }
                 }
             }
-        }
-    }
-    }
-    ColumnLayout {
-        visible:q.page===8; Layout.fillWidth:true; spacing:10
-    Text { text:"WALLPAPER & THEME"; color:Theme.muted; font.pixelSize:11; font.letterSpacing:1.4 }
-    Text { text:"Get downloads the missing wallpaper in your browser. Until imported, its theme uses the default landscape."; color:Theme.muted; font.pixelSize:11; wrapMode:Text.Wrap; Layout.fillWidth:true; visible:Theme.palette.available.some(t=>!t.ready) }
-    Repeater {
-        model:Theme.palette.available
-        RowLayout {
-            required property var modelData
-            Layout.fillWidth:true
-            Rectangle { width:12; height:12; radius:6; color:modelData.accent; border.color:Theme.border }
-            Text { text:modelData.label; color:Theme.fg; Layout.fillWidth:true; elide:Text.ElideRight; font.pixelSize:12 }
-            Pill { label:modelData.id===Theme.palette.id?"Active":modelData.ready?"Apply":"Palette"; selected:modelData.id===Theme.palette.id; onClicked:q.changeTheme(modelData.id) }
-            Pill { visible:!modelData.ready; label:"Get ↗"; onClicked:q.getWallpaper(modelData.id) }
         }
     }
     }

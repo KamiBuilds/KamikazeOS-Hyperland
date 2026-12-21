@@ -25,11 +25,6 @@ Scope {
         commandProc.command=["python3",base+"/bin/desktop.py"].concat(args)
         commandProc.running=true
     }
-    function changeTheme(id) {
-        if (themeProc.running) return
-        themeProc.command=["python3",base+"/bin/theme.py","apply",id]
-        themeProc.running=true
-    }
     Process {
         id:spotifyJob
         stdout:StdioCollector {
@@ -44,13 +39,6 @@ Scope {
         onExited: (exitCode,exitStatus)=> {
             if (exitCode!==0) root.feedback="Action failed or device/player is unavailable."
             if (!desktopProc.running) desktopProc.running=true
-        }
-    }
-    Process {
-        id:themeProc
-        onExited: (exitCode,exitStatus)=> {
-            root.feedback=exitCode===0?"Theme updated. If Kitty does not reload, press Ctrl+Shift+F5.":"Theme update failed."
-            Theme.refresh()
         }
     }
     Process {
@@ -70,7 +58,7 @@ Scope {
         else {
             dashboardScreen = screen || Quickshell.screens[0]
             opened = true
-            if (!homelab.running) homelab.running = true
+            if (tab===2 && !homelab.running) homelab.running = true
         }
     }
     function openWalls(target) {
@@ -135,12 +123,17 @@ Scope {
         stdout: StdioCollector { onStreamFinished: { try { root.metrics = JSON.parse(text); root.telemetry = "Live telemetry" } catch(e) { root.telemetry = "Telemetry unavailable" } } }
     }
     Process {
+        id:editServers
+        command:["python3",root.base+"/bin/metrics.py","edit"]
+        onExited:if(!homelab.running)homelab.running=true
+    }
+    Process {
         id: homelab
         command: ["timeout","15","python3",root.base+"/bin/metrics.py","services"]
-        stdout: StdioCollector { onStreamFinished: { try { root.services = JSON.parse(text) } catch(e) { root.services = [] } } }
+        stdout: StdioCollector { onStreamFinished: { try { root.services = JSON.parse(text) } catch(e) { root.services = [{name:"Monitor",health:"Error",status:"Check failed"}] } } }
     }
     Timer { interval: 2000; running: true; repeat: true; onTriggered: { if (!sample.running) sample.running=true; root.clock=Qt.formatDateTime(new Date(),"ddd dd MMM  ·  HH:mm") } }
-    Timer { interval: 60000; running: root.opened; repeat: true; onTriggered: if (!homelab.running) homelab.running=true }
+    Timer { interval: 30000; running: root.opened && root.tab===2; repeat: true; onTriggered: if (!homelab.running) homelab.running=true }
     Variants {
         model: Quickshell.screens
         PanelWindow {
@@ -234,13 +227,10 @@ Scope {
                             Pill { label:"Edit desktop"; onClicked:{root.opened=false;desk.editing=true} }
                             Pill { label:"Lock"; onClicked:{root.opened=false;root.action(["lock"])} }
                         }
-                        Pill { visible:root.tab===8; label:"Browse carousel"; onClicked:root.openWalls(root.dashboardScreen) }
                         QuickControls {
-                            visible:[1,6,7,8].includes(root.tab); Layout.fillWidth:true; page:root.tab
+                            visible:[1,6,7].includes(root.tab); Layout.fillWidth:true; page:root.tab
                             desktopData:root.desktop; feedback:root.feedback
                             onCommand:args=>root.control(args)
-                            onChangeTheme:id=>root.changeTheme(id)
-                            onGetWallpaper:id=>root.action(["wallpaper-source",id])
                         }
                         ColumnLayout {
                             visible:root.tab===0; Layout.fillWidth:true; spacing:14
@@ -283,7 +273,7 @@ Scope {
                         }
                         ColumnLayout {
                             visible:root.tab===2; Layout.fillWidth:true; spacing:9
-                            Text { text:"SERVICE REACHABILITY"; color:Theme.muted; font.pixelSize:11; font.letterSpacing:2 }
+                            Text { text:"HTTP STATUS   /   30 SEC"; color:Theme.muted; font.pixelSize:11; font.letterSpacing:2 }
                             Repeater {
                                 model:root.services
                                 Rectangle {
@@ -291,14 +281,17 @@ Scope {
                                     Layout.fillWidth:true; height:56; radius:12; color:Theme.surface
                                     RowLayout {
                                         anchors.fill:parent; anchors.margins:11
-                                        Rectangle { width:8; height:8; radius:4; color:modelData.status.startsWith("HTTP 2") || modelData.status.startsWith("HTTP 3") ? "#8de0b0" : modelData.status==="Unreachable" ? "#f18e9d" : "#f2ce91" }
-                                        Text { text:modelData.name; color:Theme.fg; font.pixelSize:14; Layout.fillWidth:true; elide:Text.ElideRight }
-                                        Text { text:modelData.status; color:Theme.muted; font.pixelSize:12 }
+                                        Rectangle { width:8; height:8; radius:4; color:modelData.health==="Up" ? "#8de0b0" : modelData.health==="Down" ? "#f18e9d" : modelData.health==="Off" ? Theme.muted : "#f2ce91" }
+                                        Text { text:modelData.name; textFormat:Text.PlainText; color:Theme.fg; font.pixelSize:14; Layout.fillWidth:true; elide:Text.ElideRight }
+                                        Text { text:modelData.health+" · "+modelData.status; color:Theme.muted; font.pixelSize:12 }
                                     }
                                 }
                             }
-                            Text { text:"Enable your endpoints in services.json. HTTP responses show reachability, not application health."; Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; font.pixelSize:12 }
-                            Pill { label:homelab.running ? "Checking…" : "Refresh"; onClicked:if (!homelab.running) homelab.running=true }
+                            Text { text:"Use a health URL for each server. Protected and redirect responses only confirm that the server replied."; Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; font.pixelSize:12 }
+                            RowLayout {
+                                Pill { label:homelab.running ? "Checking…" : "Refresh"; onClicked:if (!homelab.running) homelab.running=true }
+                                Pill { label:"Edit servers"; available:!editServers.running; onClicked:{root.opened=false;editServers.running=true} }
+                            }
                         }
                     }
                 }
