@@ -4,6 +4,26 @@ import "."
 Rectangle {
     id:card
     property var media:({available:false,title:"Nothing playing",artist:"",art:"",playing:false,volume:0,position:0,length:0,player:""})
+    property bool searching:false
+    property bool busy:false
+    property var matches:[]
+    property string notice:""
+    signal request(string operation, string value)
+    onSearchingChanged: {
+        if (searching) Qt.callLater(()=>{ if (card.searching) query.forceActiveFocus() })
+        else { query.focus=false; query.text=""; matches=[]; notice="" }
+    }
+    function lookup() {
+        if (busy || !query.text.trim()) return
+        matches=[]
+        request("search",query.text.trim())
+    }
+    function receive(response) {
+        if (!searching) return
+        if (response.sent) { searching=false; return }
+        if (response.tracks) matches=response.tracks
+        notice=response.message||""
+    }
     signal command(var args)
     implicitHeight:music.implicitHeight+24
     radius:20
@@ -27,7 +47,48 @@ Rectangle {
                 Text { text:card.media.artist||"Open Spotify to play music"; color:Theme.muted; font.pixelSize:12; Layout.fillWidth:true; elide:Text.ElideRight }
             }
         }
-        Tape { Layout.fillWidth:true; playing:card.media.playing; title:card.media.title }
+        Tape {
+            Layout.fillWidth:true; playing:card.media.playing; title:card.media.title
+            border.color:hot.containsMouse ? Theme.accent : Theme.border
+            Text { x:14; anchors.bottom:parent.bottom; anchors.bottomMargin:12; color:Theme.accent; font.pixelSize:11; text:card.searching?"×  Close":"⌕  Search" }
+            MouseArea { id:hot; anchors.fill:parent; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:card.searching=!card.searching }
+        }
+        ColumnLayout {
+            visible:card.searching; Layout.fillWidth:true; spacing:6
+            RowLayout {
+                Layout.fillWidth:true
+                Rectangle {
+                    Layout.fillWidth:true; implicitHeight:36; radius:9; color:Theme.surface
+                    border.color:query.activeFocus?Theme.accent:Theme.border
+                    Text { anchors.left:parent.left; anchors.leftMargin:10; anchors.verticalCenter:parent.verticalCenter; visible:!query.text; text:"Song, artist or Spotify link"; color:Theme.muted; font.pixelSize:13 }
+                    TextInput {
+                        id:query; anchors.fill:parent; anchors.leftMargin:10; anchors.rightMargin:10
+                        verticalAlignment:TextInput.AlignVCenter; clip:true; color:Theme.fg; font.pixelSize:13
+                        maximumLength:200; selectionColor:Theme.accent; selectedTextColor:Theme.onAccent
+                        selectByMouse:true; readOnly:card.busy
+                        onAccepted:card.lookup()
+                        Keys.onEscapePressed:card.searching=false
+                    }
+                }
+                Pill { label:card.busy?"…":"Search"; selected:true; available:!card.busy && !!query.text.trim(); onClicked:card.lookup() }
+                Pill { label:"×"; onClicked:card.searching=false }
+            }
+            Text { text:card.notice; visible:!!text; Layout.fillWidth:true; color:Theme.muted; font.pixelSize:12; wrapMode:Text.Wrap; textFormat:Text.PlainText }
+            Repeater {
+                model:card.matches
+                Rectangle {
+                    required property var modelData
+                    Layout.fillWidth:true; implicitHeight:43; radius:8; color:hit.containsMouse?Theme.surface:Theme.panel
+                    Text { x:10; anchors.verticalCenter:parent.verticalCenter; text:"▶"; color:Theme.accent }
+                    Column {
+                        x:36; width:parent.width-46; anchors.verticalCenter:parent.verticalCenter
+                        Text { width:parent.width; text:modelData.name; textFormat:Text.PlainText; color:Theme.fg; font.pixelSize:13; font.bold:true; elide:Text.ElideRight }
+                        Text { width:parent.width; text:modelData.artist; textFormat:Text.PlainText; color:Theme.muted; font.pixelSize:11; elide:Text.ElideRight }
+                    }
+                    MouseArea { id:hit; anchors.fill:parent; enabled:!card.busy; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:card.request("play",modelData.id) }
+                }
+            }
+        }
         VolumeSlider { Layout.fillWidth:true; level:card.media.position; maximum:card.media.length||1; available:card.media.available&&card.media.length>0; onAdjusted: v=>card.command(["seek",String(v)]) }
         RowLayout {
             Text { text:card.stamp(card.media.position); color:Theme.muted; font.pixelSize:11 }

@@ -73,11 +73,24 @@ hyprland hyprlock hyprshutdown quickshell kitty zsh python3 fuzzel swaybg mako g
 
 Use `bash install.sh --configs-only` if dependencies are already present. Install Firefox, Packet Tracer, Spotify and Cisco Secure Client separately for those integrations. GPU drivers stay unchanged. [Connect your lab](docs/CONNECTIONS.md) for verified HTTPS monitoring and optional per-guest power controls.
 
+## Spotify cassette
+
+Start Spotify Desktop and open **Dashboard → Media**. Click the cassette, paste a full Spotify track link or a `spotify:track:` URI, press Enter and click the result to play it locally. Escape closes search. Playback uses playerctl and targets Spotify only. The tape title follows the actual player. A successful request depends on the desktop player accepting the URI.
+
+### Enable title and artist search
+
+1. Create a personal Web API application in the [Spotify developer dashboard](https://developer.spotify.com/dashboard). Spotify account eligibility and app limits apply.
+2. Register exactly `http://127.0.0.1:8765/callback` as a redirect URI and save it.
+3. After installation run `python3 ~/.config/kamikazeos/bin/spotify.py connect`. Enter the **Client ID** only. Approve access in your browser within 150 seconds.
+4. Type a song or artist in the cassette and press Enter. Choose one of up to five results. Search terms go to Spotify on submission.
+
+Both desktops share the local connection. [PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow) uses no client secret. Tokens are stored in plaintext in an owner-only file at `~/.config/kamikaze-spotify/session.json`. Keep it private. Run `python3 ~/.config/kamikazeos/bin/spotify.py disconnect` to remove it and revoke the app in Spotify account settings. Uninstalling a desktop leaves the connection intact.
+
 ## Wallpapers
 
 Both editions scan **~/Wallpapers** and an existing readable **/Wallpapers**. Drop JPG, PNG or WebP files directly into the folder and reopen the carousel. Keep your originals there when upgrading. Each edition has its own selected wallpaper and palette. Midnight is the fallback.
 
-All nine wallpapers come with matching palettes. Click a thumbnail to open the bundled image. The first five titles link to the original source pages.
+All eleven wallpapers come with matching palettes. Click a thumbnail to open the bundled image. The first five titles link to the original source pages.
 
 | Preview | Preset | Accent | Resolution |
 |---|---|---|---|
@@ -89,7 +102,9 @@ All nine wallpapers come with matching palettes. Click a thumbnail to open the b
 | [<img src="config/wallpapers/castle.jpg" width="164" alt="castle">](config/wallpapers/castle.jpg) | Castle · Moss Valley | `#c2ce95` | 1920 × 1080 |
 | [<img src="config/wallpapers/alley.jpg" width="164" alt="alley">](config/wallpapers/alley.jpg) | Alley · After the Rain | `#ffb1ab` | 2048 × 1152 |
 | [<img src="config/wallpapers/byakko.jpg" width="164" alt="byakko">](config/wallpapers/byakko.jpg) | Byakko · White Tiger | `#ffca99` | 2048 × 1152 |
+| [<img src="config/wallpapers/frieren.jpg" width="164" alt="Frieren">](config/wallpapers/frieren.jpg) | [Frieren · Midnight Bloom](https://www.pixiewall.com/wallpaper/sousou-no-frieren-stars-night-4k-34365) | `#88b4ff` | 2048 × 1152 |
 | [<img src="config/wallpapers/cobalt.jpg" width="164" alt="Golden sunglasses on cobalt blue">](config/wallpapers/cobalt.jpg) | Cobalt · Golden Hour | `#ffca21` | 2048 × 1152 |
+| [<img src="config/wallpapers/reze.jpg" width="164" alt="Reze">](config/wallpapers/reze.jpg) | [Reze · Poison Garden](https://4kwallpapers.com/anime/chainsaw-man-the-22996.html) | `#d2a6ff` | 2048 × 1152 |
 
 See [source links](config/wallpapers/sources.json), [palettes](config/themes.json) and the [font license](config/kitty/fonts/LICENSE). Artwork belongs to its respective creators.
 

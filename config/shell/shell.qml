@@ -31,6 +31,15 @@ Scope {
         themeProc.running=true
     }
     Process {
+        id:spotifyJob
+        stdout:StdioCollector {
+            onStreamFinished: {
+                try { musicCard.receive(JSON.parse(text)) }
+                catch(e) { musicCard.receive({message:"Spotify helper unavailable."}) }
+            }
+        }
+    }
+    Process {
         id:commandProc
         onExited: (exitCode,exitStatus)=> {
             if (exitCode!==0) root.feedback="Action failed or device/player is unavailable."
@@ -167,6 +176,8 @@ Scope {
     }
     PanelWindow {
         id: dashboard
+        WlrLayershell.keyboardFocus:visible && musicCard.searching && root.tab===5 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        onVisibleChanged:if (!visible) musicCard.searching=false
         screen: root.dashboardScreen || Quickshell.screens[0]
         visible: root.opened
         anchors { right: true; top: true }
@@ -198,7 +209,17 @@ Scope {
                         width:parent.width; spacing:13
                         NumberAnimation { id:tabAnimation; target:body; property:"opacity"; from:0.25; to:1; duration:220; easing.type:Easing.OutCubic }
                         Lab { visible:root.tab===4; Layout.fillWidth:true; info:root.cluster; onManage:guest=>{root.opened=false;guestProc.command=["python3",root.base+"/bin/power.py"].concat(guest);guestProc.running=true}; onRefresh:pve.running=true; onSetup:{root.opened=false;setupPve.running=true} }
-                        MusicCard { visible:root.tab===5; Layout.fillWidth:true; media:root.desktop.media; onCommand:args=>root.control(args) }
+                        MusicCard {
+                            id:musicCard
+                            busy:spotifyJob.running
+                            onVisibleChanged:if (!visible) searching=false
+                            onRequest:(operation,value)=>{
+                                if (spotifyJob.running) return
+                                notice=operation==="play"?"Sending to Spotify…":"Searching Spotify…"
+                                spotifyJob.command=["python3",root.base+"/bin/spotify.py",operation,value]
+                                spotifyJob.running=true
+                            }
+                            visible:root.tab===5; Layout.fillWidth:true; media:root.desktop.media; onCommand:args=>root.control(args) }
                         RowLayout {
                             visible:root.tab===3
                             Pill { label:"Study";onClicked:{root.opened=false;root.action(["study"])} }
