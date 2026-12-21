@@ -155,22 +155,70 @@ def devices():
 
 def playlists(query):
     token=access()
-    if CACHE.is_file() and 'playlist-read-private' not in json.loads(CACHE.read_text()).get('scope','').split():
-        raise Notice("Run spotify.py authorize-playlists once to access your library.")
+    # Older saved grants may not include a scope field. Ask the API first.
+    scope=json.loads(CACHE.read_text()).get("scope","") if CACHE.is_file() else ""
+    limited=bool(scope and "playlist-read-private" not in scope.split())
     needle=query.strip().casefold()
     rows=[]
     for offset in range(0,100001,50):
-        page=fetch("https://api.spotify.com/v1/me/playlists?limit=50&offset="+str(offset), token=token)
+        try:
+            page=fetch("https://api.spotify.com/v1/me/playlists?limit=50&offset="+str(offset), token=token)
+        except Notice as error:
+            if "denied" in str(error):
+                raise Notice("Library access denied. Run bash cassette.sh library and approve playlist access.") from None
+            raise
         for item in page.get("items") or []:
             if not item or not re.fullmatch('[a-zA-Z0-9]{22}',item.get('id') or ''):continue
             name=item.get('name') or 'Untitled'
             if needle not in name.casefold():continue
             owner=(item.get('owner') or {}).get('display_name') or 'Spotify'
             rows.append(dict(id=item['id'],name=name,artist=owner,playlist=True))
-            if len(rows)==8:
-                return {"tracks":rows,"message":"Showing eight matches · type more to narrow the list."}
         if not page.get('next') or not page.get('items'):break
-    return {"tracks":rows,"message":"" if rows else "No matching saved playlists."}
+    message="Run bash cassette.sh library to include private playlists." if limited else ""
+    return {"tracks":rows,"message":message or ("" if rows else "No saved playlists found for this account.")}
+
+
+LAPTOP="KamikazeOS · Laptop"
+
+
+def laptop_connect(uri, playlist):
+    # Request a fresh ID. Never default to the active phone or another computer.
+    matches=[d for d in devices()["devices"] if d["name"]==LAPTOP]
+    if len(matches)!=1:return False
+    path="play?"+url.urlencode(dict(device_id=matches[0]["id"]))
+    player_api(path, {"context_uri":uri} if playlist else {"uris":[uri]})
+    return True
+
+
+def playing(name,uri,playlist):
+    for _ in range(10):
+        state=subprocess.run(["playerctl","--player",name,"status"],capture_output=True,text=True,timeout=3)
+        if state.stdout.strip()=="Playing":
+            if playlist:return True
+            track=subprocess.run(["playerctl","--player",name,"metadata","xesam:url"],capture_output=True,text=True,timeout=3)
+            if not track.stdout.strip() or uri.split(":")[-1] in track.stdout:return True
+        time.sleep(.35)
+    return False
+
+
+def diagnose():
+    # Deliberately omit credentials, account names, library contents and device IDs.
+    report={"background":(ROOT/"background").exists()}
+    for key,cmd in [("service",["systemctl","--user","is-active","kami-spotifyd.service"]),
+                    ("mpris",["playerctl","-l"])]:
+        try:
+            value=subprocess.run(cmd,capture_output=True,text=True,timeout=4).stdout.strip()
+            report[key]=value=="active" if key=="service" else any(x.startswith("spotifyd.") for x in value.splitlines())
+        except (OSError,subprocess.SubprocessError):report[key]=False
+    try:
+        report["laptop_devices"]=sum(d["name"]==LAPTOP for d in devices()["devices"])
+    except (Notice,OSError,ValueError) as e:report["laptop_devices"]=str(e) if isinstance(e,Notice) else "Unavailable"
+    try:
+        page=fetch("https://api.spotify.com/v1/me/playlists?limit=1",token=access())
+        report["playlist_count"]=page.get("total")
+        report["private_access"]="playlist-read-private" in json.loads(CACHE.read_text()).get("scope","").split()
+    except (Notice,OSError,ValueError) as e:report["library"]=str(e) if isinstance(e,Notice) else "Unavailable"
+    return report
 
 
 def background_player():
@@ -234,7 +282,24 @@ def play(track,device=None,playlist=False):
         return next((p for p in run("-l").stdout.splitlines()
                      if p.lower().split(".")[0]=="spotify"),None)
     background=(ROOT/'background').exists()
-    name=background_player() if background else player()
+    if background:
+        # Prefer targeted Spotify Connect. MPRIS can report success on OpenUri
+        # while Spotifyd is still resolving the wrong album track.
+        sent=False
+        if CACHE.is_file():
+            try:sent=laptop_connect(uri,playlist)
+            except (Notice,OSError,ValueError):pass
+        name=background_player()
+        if sent and playing(name,uri,playlist):return {"sent":True}
+        try:
+            opened=subprocess.run(["busctl","--user","call","org.mpris.MediaPlayer2."+name,
+                    "/org/mpris/MediaPlayer2","org.mpris.MediaPlayer2.Player","OpenUri","s",uri],
+                    capture_output=True,text=True,timeout=12)
+        except (OSError,subprocess.SubprocessError):
+            raise Notice("Spotifyd did not respond. Run bash cassette.sh doctor.") from None
+        if not opened.returncode and playing(name,uri,playlist):return {"sent":True}
+        raise Notice("Playback did not start. Check the same Premium account is signed in. Run bash cassette.sh doctor.")
+    name=player()
     if not name:
         launch()
         deadline=time.monotonic()+15
@@ -248,6 +313,10 @@ def play(track,device=None,playlist=False):
     return {"sent":True}
 
 def main(args):
+    if args==["doctor"]:return diagnose()
+    if args==["library"]:
+        if CACHE.is_file():return connect(json.loads(CACHE.read_text())["client"])
+        return connect(input("Spotify Client ID: ").strip())
     if args==["disconnect"]:
         CACHE.unlink(missing_ok=True)
         return {"message":"Local Spotify credentials removed."}

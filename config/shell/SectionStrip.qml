@@ -22,10 +22,9 @@ ColumnLayout {
                 required property int modelData
                 property bool active:nav.current===modelData
                 Layout.fillWidth:true; Layout.preferredWidth:42; implicitHeight:42; radius:21
-                color:active?Theme.surface:touch.containsMouse?Theme.border:"transparent"
+                color:active?Theme.surface:"transparent"
                 scale:touch.pressed?0.86:touch.containsMouse?1.06:1
                 Behavior on scale { NumberAnimation { duration:120 } }
-                Behavior on color { ColorAnimation { duration:160 } }
                 Text {
                     anchors.centerIn:parent; font.family:icons.name; font.pixelSize:30
                     text:String.fromCharCode(nav.glyphs[tile.modelData])

@@ -11,6 +11,7 @@ service="$cfg/systemd/user/$unit"
 binary="$base/player/bin/spotifyd"
 config="$base/spotifyd.conf"
 case ${1:-enable} in
+  doctor|library) exec python3 -B bin/spotify.py "$1" ;;
   disable)
     if [[ -e $service ]]; then systemctl --user disable --now "$unit"; fi
     rm -f "$base/background"
@@ -21,7 +22,7 @@ case ${1:-enable} in
     systemctl --user status "$unit" --no-pager -n 0
     exit ;;
   enable|login|source) ;;
-  *) echo 'Usage: bash cassette.sh [enable|login|status|disable|source]'; exit 2 ;;
+  *) echo 'Usage: bash cassette.sh [enable|login|status|disable|source|doctor|library]'; exit 2 ;;
 esac
 [[ $cfg =~ ^/[a-zA-Z0-9._/-]+$ ]] || { echo 'Unsupported config path'; exit 1; }
 mkdir -p "$base" "$cfg/systemd/user" "$base/auth"

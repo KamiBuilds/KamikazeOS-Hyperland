@@ -38,17 +38,17 @@ class Background(unittest.TestCase):
         calls=[]
         def run(cmd,**kwargs):
             cmd=list(cmd);calls.append(cmd)
-            data=''
+            data='Playing' if cmd[-1]=='status' else ''
             if 'MainPID' in cmd:data='421'
             if cmd==['playerctl','-l'] and any('TransferPlayback' in a for a in calls):data='spotifyd.instance421'
             return Mock(stdout=data,returncode=0)
         with patch.object(s.subprocess,'run',side_effect=run),patch.object(s,'launch',side_effect=AssertionError),patch.object(s.time,'sleep'):
             self.assertTrue(s.main(['playlist',ID])['sent'])
-            self.assertEqual(calls[-1],['playerctl','--player','spotifyd.instance421','open','spotify:playlist:'+ID])
+            self.assertIn(['OpenUri','s','spotify:playlist:'+ID],[c[-3:] for c in calls])
             self.assertTrue(s.main(['shuffle','on'])['shuffle'])
             self.assertEqual(calls[-1][-2:],['shuffle','on'])
             s.main(['play',ID])
-            self.assertEqual(calls[-1][-1],'spotify:track:'+ID)
+            self.assertIn('spotify:track:'+ID,[c[-1] for c in calls])
 
     def test_no_gui_fallback(self):
         with patch.object(s.subprocess,'run',return_value=Mock(returncode=1)),patch.object(s,'launch',side_effect=AssertionError):
@@ -64,3 +64,30 @@ class Background(unittest.TestCase):
     def test_controls(self):
         with patch.object(desktop,'background_music',return_value=True),patch.object(desktop,'run',return_value='firefox\nspotify\nspotifyd.instance421'):
             self.assertEqual(desktop.player(),'spotifyd.instance421')
+
+    def test_many_playlists(self):
+        s.CACHE.write_text('{}')
+        with patch.object(s,'access',return_value='key'),patch.object(s,'fetch',return_value={'items':[dict(name=str(i),id=ID) for i in range(22)]}):
+            self.assertEqual(len(s.playlists('')['tracks']),22)
+
+    def test_targeted_background(self):
+        s.CACHE.write_text('{}')
+        with patch.object(s,'devices',return_value={'devices':[dict(name='Phone',id='1'),dict(name=s.LAPTOP,id='2')]}),patch.object(s,'player_api') as api,patch.object(s,'background_player',return_value='spotifyd.instance5'),patch.object(s,'playing',return_value=True),patch.object(s.subprocess,'run',side_effect=AssertionError):
+            self.assertTrue(s.play(ID)['sent'])
+            api.assert_called_once_with('play?device_id=2',{'uris':['spotify:track:'+ID]})
+
+    def test_idle_player_does_not_close_search(self):
+        with patch.object(s,'background_player',return_value='spotifyd.instance5'),patch.object(s,'playing',return_value=False),patch.object(s.subprocess,'run',return_value=Mock(returncode=0)):
+            with self.assertRaisesRegex(s.Notice,'doctor'):s.play(ID)
+
+    def test_diagnostics(self):
+        s.CACHE.write_text(json.dumps(dict(scope=s.SCOPES,refresh='neverprint')))
+        with patch.object(s,'devices',return_value={'devices':[dict(name=s.LAPTOP,id='private')]}),patch.object(s,'access',return_value='key'),patch.object(s,'fetch',return_value={'total':31,'items':[{'name':'neverprint'}]}),patch.object(s.subprocess,'run',side_effect=[Mock(stdout='active'),Mock(stdout='spotifyd.instance10')]):
+            result=s.main(['doctor'])
+            self.assertEqual(result,dict(background=True,service=True,mpris=True,laptop_devices=1,playlist_count=31,private_access=True))
+            self.assertNotIn('neverprint',json.dumps(result))
+
+    def test_one_tab_highlight(self):
+        panel=(Path(__file__).resolve().parents[1]/'config/shell/SectionStrip.qml').read_text()
+        self.assertIn('color:active?Theme.surface:"transparent"',panel)
+        self.assertNotIn('Behavior on color',panel)

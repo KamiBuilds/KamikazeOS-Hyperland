@@ -7,15 +7,26 @@ Rectangle {
     property bool searching:false
     property bool busy:false
     property bool libraryMode:false
+    property var library:[]
+    property bool loaded:false
+    property int page:0
+    readonly property var filtered:library.filter(row=>row.name.toLowerCase().includes(query.text.trim().toLowerCase()))
+    readonly property var results:libraryMode ? filtered.slice(page*8,page*8+8) : matches
+    function browse() {
+        page=0
+        if (!loaded && !busy) request("playlists","")
+        else if (loaded && filtered.length) focusResult()
+    }
     property bool remoteShuffle:false
     readonly property bool shuffled:deviceId ? remoteShuffle : !!media.shuffle
-    function openSearch(library) {
+    function openSearch(wantLibrary) {
         if (busy) return
-        if (libraryMode!==library) {
+        if (libraryMode!==wantLibrary) {
             matches=[]; outputs=[]; notice=""; query.text=""
         }
-        libraryMode=library
+        libraryMode=wantLibrary
         searching=true
+        if (wantLibrary && !loaded) browse()
         Qt.callLater(()=>{ if (card.searching) query.forceActiveFocus() })
     }
     property var matches:[]
@@ -34,13 +45,14 @@ Rectangle {
     signal focusResult()
     onSearchingChanged: {
         if (searching) Qt.callLater(()=>{ if (card.searching) query.forceActiveFocus() })
-        else { libraryMode=false; query.focus=false; query.text=""; matches=[]; chooseOutput("","") }
+        else { libraryMode=false; loaded=false; library=[]; page=0; query.focus=false; query.text=""; matches=[]; chooseOutput("","") }
     }
     function lookup() {
         if (busy || (!libraryMode && !query.text.trim())) return
         matches=[]
         outputs=[]
-        request(libraryMode?"playlists":"search",query.text.trim())
+        if (libraryMode) browse()
+        else request("search",query.text.trim())
     }
     function receive(response) {
         if (response.shuffle!==undefined && deviceId) remoteShuffle=response.shuffle
@@ -48,7 +60,10 @@ Rectangle {
         if (response.sent) { searching=false; return }
         if (response.remote) { notice="Sent to "+deviceName+". Controls below stay local."; return }
         if (response.devices) outputs=response.devices
-        if (response.tracks) matches=response.tracks
+        if (response.tracks) {
+            if (libraryMode) { library=response.tracks; loaded=true; page=0 }
+            else matches=response.tracks
+        }
         notice=response.message||""
     }
     signal command(var args)
@@ -108,12 +123,13 @@ Rectangle {
                 Rectangle {
                     Layout.fillWidth:true; implicitHeight:36; radius:9; color:Theme.surface
                     border.color:query.activeFocus?Theme.accent:Theme.border
-                    Text { anchors.left:parent.left; anchors.leftMargin:10; anchors.verticalCenter:parent.verticalCenter; visible:!query.text; text:card.libraryMode?"Playlist name or Enter to browse":"Song, artist or Spotify link"; color:Theme.muted; font.pixelSize:13 }
+                    Text { anchors.left:parent.left; anchors.leftMargin:10; anchors.verticalCenter:parent.verticalCenter; visible:!query.text; text:card.libraryMode?"Filter your playlists":"Song, artist or Spotify link"; color:Theme.muted; font.pixelSize:13 }
                     TextInput {
                         id:query; anchors.fill:parent; anchors.leftMargin:10; anchors.rightMargin:10
                         verticalAlignment:TextInput.AlignVCenter; clip:true; color:Theme.fg; font.pixelSize:13
                         maximumLength:200; selectionColor:Theme.accent; selectedTextColor:Theme.onAccent
-                        selectByMouse:true; readOnly:card.busy
+                        selectByMouse:true; readOnly:card.busy && !card.libraryMode
+                        onTextChanged:card.page=0
                         // Consume both Enter keys before the dashboard can activate the tape again.
                         Keys.priority:Keys.BeforeItem
                         Keys.onPressed:event=>{
@@ -124,12 +140,12 @@ Rectangle {
                         }
                         Keys.onEscapePressed:card.searching=false
                         Keys.onDownPressed:{
-                            if (card.matches.length && !card.outputs.length) card.focusResult()
+                            if (card.results.length && !card.outputs.length) card.focusResult()
                             else parent.forceActiveFocus()
                         }
                     }
                 }
-                Pill { label:card.busy?"…":"Search"; selected:true; available:!card.busy && (card.libraryMode || !!query.text.trim()); onClicked:card.lookup() }
+                Pill { label:card.busy?"…":card.libraryMode && card.loaded?"Select":"Search"; selected:true; available:!card.busy && (card.libraryMode || !!query.text.trim()); onClicked:card.lookup() }
                 Pill { label:"×"; onClicked:card.searching=false }
             }
             RowLayout {
@@ -152,9 +168,17 @@ Rectangle {
                         onClicked:card.chooseOutput(modelData.id,modelData.name) }
                 }
             }
+            RowLayout {
+                visible:card.libraryMode && card.loaded && !card.outputs.length
+                Layout.fillWidth:true
+                Text { Layout.fillWidth:true; color:Theme.muted; font.pixelSize:12
+                    text:card.filtered.length?(card.page*8+1)+"–"+Math.min(card.page*8+8,card.filtered.length)+" of "+card.filtered.length:"No matching playlists" }
+                Pill { visible:card.filtered.length>8; label:"Back"; available:card.page>0; onClicked:card.page-- }
+                Pill { visible:card.filtered.length>8; label:"Next"; available:(card.page+1)*8<card.filtered.length; onClicked:card.page++ }
+            }
             Text { text:card.notice; visible:!!text; Layout.fillWidth:true; color:Theme.muted; font.pixelSize:12; wrapMode:Text.Wrap; textFormat:Text.PlainText }
             Repeater {
-                model:card.outputs.length?[]:card.matches
+                model:card.outputs.length?[]:card.results
                 Rectangle {
                     required property var modelData
                     Layout.fillWidth:true; implicitHeight:43; radius:8; color:hit.containsMouse?Theme.surface:Theme.panel

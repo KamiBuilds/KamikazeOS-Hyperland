@@ -415,7 +415,7 @@ Scope {
                             onVisibleChanged:if (!visible) searching=false
                             onRequest:(operation,value)=>{
                                 if (spotifyJob.running) return
-                                notice=operation==="shuffle"?"Updating shuffle…":operation.startsWith("play") && operation!=="playlists"?"Sending to Spotify…":operation==="devices"?"Finding devices…":"Searching Spotify…"
+                                notice=operation==="shuffle"?"Updating shuffle…":operation==="playlists"?"Loading your playlists…":["play","playlist"].includes(operation)?"Sending to Spotify…":operation==="devices"?"Finding devices…":"Searching Spotify…"
                                 spotifyJob.command=["python3",root.base+"/bin/spotify.py",operation,value].concat(["play","playlist","shuffle"].includes(operation) && musicCard.deviceId ? [musicCard.deviceId] : [])
                                 spotifyJob.running=true
                             }
