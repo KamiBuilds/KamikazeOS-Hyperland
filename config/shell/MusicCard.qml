@@ -62,7 +62,17 @@ Rectangle {
             Layout.fillWidth:true; playing:card.media.playing; title:card.media.title
             border.color:hot.containsMouse ? Theme.accent : Theme.border
             Text { x:14; anchors.bottom:parent.bottom; anchors.bottomMargin:12; color:Theme.accent; font.pixelSize:11; text:card.searching?"×  Close":"⌕  Search" }
-            MouseArea { property bool keyChoice:true;  id:hot; anchors.fill:parent; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:card.searching=!card.searching }
+            MouseArea {
+                id:hot
+                property bool keyChoice:true
+                anchors.fill:parent; hoverEnabled:true; cursorShape:Qt.PointingHandCursor
+                onClicked:card.searching=!card.searching
+                // Keyboard activation must never toggle an open search closed.
+                function activate() {
+                    if (!card.searching) card.searching=true
+                    else { query.forceActiveFocus(); card.lookup() }
+                }
+            }
         }
         ColumnLayout {
             visible:card.searching; Layout.fillWidth:true; spacing:6
@@ -77,7 +87,14 @@ Rectangle {
                         verticalAlignment:TextInput.AlignVCenter; clip:true; color:Theme.fg; font.pixelSize:13
                         maximumLength:200; selectionColor:Theme.accent; selectedTextColor:Theme.onAccent
                         selectByMouse:true; readOnly:card.busy
-                        onAccepted:card.lookup()
+                        // Consume both Enter keys before the dashboard can activate the tape again.
+                        Keys.priority:Keys.BeforeItem
+                        Keys.onPressed:event=>{
+                            if (event.key===Qt.Key_Return || event.key===Qt.Key_Enter) {
+                                event.accepted=true
+                                if (!event.isAutoRepeat) card.lookup()
+                            }
+                        }
                         Keys.onEscapePressed:card.searching=false
                         Keys.onDownPressed:parent.forceActiveFocus()
                     }
