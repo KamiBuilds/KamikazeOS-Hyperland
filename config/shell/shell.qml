@@ -16,7 +16,7 @@ Scope {
     property var dashboardScreen: null
     property string telemetry: "Connecting…"
     property int tab: 3
-    onTabChanged: { feedback=""; if (scroll) scroll.contentY=0; if (tabAnimation) tabAnimation.restart() }
+    onTabChanged: { if(navPane)navPane.cursor=null; feedback=""; if (scroll) scroll.contentY=0; if (tabAnimation) tabAnimation.restart() }
     property string feedback: ""
     property var desktop: ({audio:[],network:{wifi:false,wifiAvailable:false,ssid:"",bluetooth:false,btAvailable:false,devices:[]},media:{available:false,title:"Nothing playing",artist:"",art:"",playing:false,volume:0,position:0,length:0,player:""}})
     function control(args) {
@@ -52,7 +52,7 @@ Scope {
         root.tab=t
         if (!root.opened || root.dashboardScreen!==screen) root.toggle(screen)
     }
-    function action(args) { Quickshell.execDetached([base + "/bin/control"].concat(args)) }
+    function action(args) { if(!["workspace","game"].includes(args[0]))root.opened=false; Quickshell.execDetached([base + "/bin/control"].concat(args)) }
     function toggle(screen) {
         if (opened && (!screen || dashboardScreen === screen)) opened = false
         else {
@@ -216,8 +216,11 @@ Scope {
     }
     PanelWindow {
         id: dashboard
-        WlrLayershell.keyboardFocus:visible && musicCard.searching && root.tab===5 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-        onVisibleChanged:if (!visible) musicCard.searching=false
+        WlrLayershell.keyboardFocus:visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        onVisibleChanged:{
+            if(!visible){ musicCard.searching=false; navPane.cursor=null }
+            else Qt.callLater(()=>{if(dashboard.visible)navPane.forceActiveFocus()})
+        }
         screen: root.dashboardScreen || Quickshell.screens[0]
         visible: root.opened
         anchors { right: true; top: true }
@@ -227,11 +230,62 @@ Scope {
         exclusiveZone: 0
         color: "transparent"
         Rectangle {
+            id:navPane
+            focus:true
+            property var cursor:null
+            function options() {
+                let out=[]
+                function visit(item) {
+                    if(!item.visible || !item.enabled)return
+                    if(item.keyChoice===true){out.push(item);return}
+                    for(let child of item.children)visit(child)
+                }
+                visit(body)
+                return out
+            }
+            function move(delta) {
+                let rows=options(), idx=rows.indexOf(cursor)
+                if(!rows.length)return
+                if(idx<0)idx=delta>0?-1:rows.length
+                cursor=rows[(idx+delta+rows.length)%rows.length]
+                const y=cursor.mapToItem(body,0,0).y
+                scroll.contentY=Math.max(0,Math.min(y,Math.max(scroll.contentY,y+cursor.height-scroll.height+5)))
+            }
+            function key(k) {
+                if(k===Qt.Key_Escape){root.opened=false;return true}
+                if(k===Qt.Key_Up || k===Qt.Key_Down){
+                    move(k===Qt.Key_Up?-1:1);return true
+                }
+                if(k===Qt.Key_Left || k===Qt.Key_Right){
+                    const d=k===Qt.Key_Left?-1:1
+                    if(cursor && cursor.visible && cursor.nudge)cursor.nudge(d)
+                    else {
+                        const order=strip.order
+                        strip.pick(order[(order.indexOf(root.tab)+d+order.length)%order.length])
+                    }
+                    return true
+                }
+                if(k===Qt.Key_Return || k===Qt.Key_Enter || k===Qt.Key_Space){
+                    if(!options().includes(cursor))move(1)
+                    else if(cursor.activate)cursor.activate()
+                    else cursor.clicked(null)
+                    return true
+                }
+                return false
+            }
+            Keys.onPressed:event=>{event.accepted=key(event.key)}
+            Rectangle {
+                parent:navPane.cursor || navPane
+                visible:!!navPane.cursor
+                anchors.fill:parent; anchors.margins:-2
+                border.width:2; border.color:Theme.accent; color:"transparent"; radius:10; z:100
+            }
             anchors.fill: parent; anchors.margins: 8; radius: 22; color:Theme.glass; border.color:Theme.border
             Behavior on color { ColorAnimation { duration:480 } }
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 18; spacing: 12
                 SectionStrip {
+                    id:strip
                     Layout.fillWidth:true; current:root.tab
                     onCloseRequested:root.opened=false
                     onPick: page=>{
@@ -256,17 +310,19 @@ Scope {
                                 color:Theme.fg; font.pixelSize:16
                             }
                             Rectangle {
-                                visible:!!root.forecast.days; Layout.fillWidth:true; implicitHeight:104
-                                radius:16; color:Theme.surface
-                                RowLayout {
-                                    anchors.fill:parent; anchors.margins:16; spacing:22
-                                    Text { text:(root.forecast.temp??"–")+"°"; font.pixelSize:54; color:Theme.accent }
-                                    Column {
-                                        spacing:5
-                                        Text { text:root.forecast.summary||""; color:Theme.fg; font.pixelSize:18 }
-                                        Text { text:"Feels like "+(root.forecast.feels??"–")+" °C"; color:Theme.muted }
-                                        Text { text:"Wind "+(root.forecast.wind??"–")+" km/h   ·   Humidity "+(root.forecast.humidity??"–")+"%"; color:Theme.muted }
-                                    }
+                                visible:!!root.forecast.days; Layout.fillWidth:true; implicitHeight:132
+                                radius:16; color:Theme.panel; border.color:Theme.border
+                                Sky {
+                                    anchors.right:parent.right; anchors.rightMargin:10; anchors.verticalCenter:parent.verticalCenter
+                                    height:112; width:Math.min(171,parent.width*0.41)
+                                    forecast:root.forecast; active:root.opened && root.tab===8
+                                }
+                                Column {
+                                    x:16; anchors.verticalCenter:parent.verticalCenter; spacing:4
+                                    Text { text:(root.forecast.temp??"–")+"°   "+(root.forecast.summary||""); font.pixelSize:18; font.bold:true; color:Theme.accent }
+                                    Text { text:"Feels like "+(root.forecast.feels??"–")+" °C"+(root.forecast.temp<=2?"  ·  Cold":""); color:Theme.fg }
+                                    Text { text:"Wind "+(root.forecast.wind??"–")+" km/h"; color:Theme.muted }
+                                    Text { text:"Humidity "+(root.forecast.humidity??"–")+"%"; color:Theme.muted }
                                 }
                             }
                             Repeater {
@@ -288,6 +344,7 @@ Scope {
                         Lab { visible:root.tab===4; Layout.fillWidth:true; info:root.cluster; onManage:guest=>{root.opened=false;guestProc.command=["python3",root.base+"/bin/power.py"].concat(guest);guestProc.running=true}; onRefresh:pve.running=true; onSetup:{root.opened=false;setupPve.running=true} }
                         MusicCard {
                             id:musicCard
+                            onSearchingChanged:if(!searching && root.opened)navPane.forceActiveFocus()
                             busy:spotifyJob.running
                             onVisibleChanged:if (!visible) searching=false
                             onRequest:(operation,value)=>{
@@ -349,6 +406,7 @@ Scope {
                                         return
                                     }
                                     vpnCard.pending=({"setup":"Editing gateway","connect":"Connecting","disconnect":"Disconnecting"})[args[0]]||"Updating profile"
+                                    root.opened=false
                                     vpnJob.command=["python3",root.base+"/bin/vpn.py"].concat(args)
                                     vpnJob.running=true
                                 }

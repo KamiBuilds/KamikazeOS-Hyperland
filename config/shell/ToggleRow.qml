@@ -26,5 +26,5 @@ Rectangle {
             Behavior on x { NumberAnimation { duration:200; easing.type:Easing.OutCubic } }
         }
     }
-    MouseArea { id:hover; anchors.fill:parent; enabled:r.available; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:r.toggle() }
+    MouseArea { property bool keyChoice:true;  id:hover; anchors.fill:parent; enabled:r.available; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:r.toggle() }
 }

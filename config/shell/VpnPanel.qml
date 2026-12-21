@@ -54,7 +54,7 @@ ColumnLayout {
                 Rectangle {
                     implicitWidth:36;implicitHeight:36;radius:12;color:gear.containsMouse||v.options?Theme.border:Theme.panel
                     Text {anchors.centerIn:parent;font.family:icons.name;font.pixelSize:24;text:"\uf013";color:Theme.fg}
-                    MouseArea {id:gear;anchors.fill:parent;cursorShape:Qt.PointingHandCursor;hoverEnabled:true;onClicked:v.options=!v.options}
+                    MouseArea { property bool keyChoice:true; id:gear;anchors.fill:parent;cursorShape:Qt.PointingHandCursor;hoverEnabled:true;onClicked:v.options=!v.options}
                 }
             }
             RowLayout {
@@ -80,7 +80,7 @@ ColumnLayout {
                     color:v.connected?v.ink:Theme.onAccent
                     text:v.waiting?"Please wait…":v.info.cli?(v.connected?"Disconnect":v.info.server?"Connect":"Set up gateway"):v.info.gui?"Open Cisco":"Client unavailable"
                 }
-                MouseArea {
+                MouseArea { property bool keyChoice:true;
                     id:action;anchors.fill:parent;hoverEnabled:true;cursorShape:Qt.PointingHandCursor
                     enabled:!v.waiting&&(!!v.info.cli||!!v.info.gui)
                     onClicked:v.execute([!v.info.cli?"client":v.connected?"disconnect":v.info.server?"connect":"setup"])
@@ -105,7 +105,7 @@ ColumnLayout {
             Text {text:v.count?v.count+" active":v.profiles.length+" saved";font.pixelSize:12;color:Theme.muted}
             Text {text:"⌄";font.pixelSize:18;color:Theme.accent;rotation:v.expanded?180:0;Behavior on rotation {NumberAnimation{duration:175}}}
         }
-        MouseArea {id:other;anchors.fill:parent;cursorShape:Qt.PointingHandCursor;hoverEnabled:true;onClicked:v.expanded=!v.expanded}
+        MouseArea { property bool keyChoice:true; id:other;anchors.fill:parent;cursorShape:Qt.PointingHandCursor;hoverEnabled:true;onClicked:v.expanded=!v.expanded}
     }
     ColumnLayout {
         visible:v.expanded;Layout.fillWidth:true;spacing:7

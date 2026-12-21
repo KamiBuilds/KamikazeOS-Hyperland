@@ -15,5 +15,5 @@ Rectangle {
     Behavior on implicitWidth { NumberAnimation { duration:200; easing.type:Easing.OutCubic } }
     Behavior on color { ColorAnimation { duration:180 } }
     Text { id:txt; anchors.centerIn:parent; text:p.label; font.pixelSize:13; font.weight:Font.DemiBold; color:p.selected ? Theme.onAccent : Theme.fg }
-    MouseArea { id:mouse; anchors.fill:parent; enabled:p.available; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:p.clicked() }
+    MouseArea { property bool keyChoice:true;  id:mouse; anchors.fill:parent; enabled:p.available; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:p.clicked() }
 }

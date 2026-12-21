@@ -29,10 +29,10 @@ def conditions(code):
 def forecast(city):
     data = request('api','forecast', latitude=city['latitude'], longitude=city['longitude'],
         timezone='auto', forecast_days=4,
-        current='temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m',
+        current='is_day,temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m',
         daily='weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max')
     now, days = data['current'], data['daily']
-    return dict(city=city['name'], time=now['time'][-5:], temp=round(now['temperature_2m']),
+    return dict(night=now.get('is_day')==0, city=city['name'], time=now['time'][-5:], temp=round(now['temperature_2m']),
         feels=round(now['apparent_temperature']), humidity=now['relative_humidity_2m'],
         wind=round(now['wind_speed_10m']), summary=conditions(now['weather_code']),
         days=[dict(day='Today' if i==0 else dt.date.fromisoformat(date).strftime('%a'),

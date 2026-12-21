@@ -15,7 +15,7 @@ Singleton {
     property color fg:palette.fg
     property color muted:palette.muted
     property color onAccent:palette.on
-    readonly property color glass:Qt.rgba(panel.r,panel.g,panel.b,0.83)
+    readonly property color glass:Qt.rgba(panel.r*0.88+accent.r*0.12,panel.g*0.88+accent.g*0.12,panel.b*0.88+accent.b*0.12,0.92)
     function refresh() { if (!load.running) load.running=true }
     Process {
         id:load

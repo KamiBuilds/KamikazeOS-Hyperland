@@ -51,7 +51,7 @@ Rectangle {
             Layout.fillWidth:true; playing:card.media.playing; title:card.media.title
             border.color:hot.containsMouse ? Theme.accent : Theme.border
             Text { x:14; anchors.bottom:parent.bottom; anchors.bottomMargin:12; color:Theme.accent; font.pixelSize:11; text:card.searching?"×  Close":"⌕  Search" }
-            MouseArea { id:hot; anchors.fill:parent; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:card.searching=!card.searching }
+            MouseArea { property bool keyChoice:true;  id:hot; anchors.fill:parent; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:card.searching=!card.searching }
         }
         ColumnLayout {
             visible:card.searching; Layout.fillWidth:true; spacing:6
@@ -68,6 +68,7 @@ Rectangle {
                         selectByMouse:true; readOnly:card.busy
                         onAccepted:card.lookup()
                         Keys.onEscapePressed:card.searching=false
+                        Keys.onDownPressed:parent.forceActiveFocus()
                     }
                 }
                 Pill { label:card.busy?"…":"Search"; selected:true; available:!card.busy && !!query.text.trim(); onClicked:card.lookup() }
@@ -85,7 +86,7 @@ Rectangle {
                         Text { width:parent.width; text:modelData.name; textFormat:Text.PlainText; color:Theme.fg; font.pixelSize:13; font.bold:true; elide:Text.ElideRight }
                         Text { width:parent.width; text:modelData.artist; textFormat:Text.PlainText; color:Theme.muted; font.pixelSize:11; elide:Text.ElideRight }
                     }
-                    MouseArea { id:hit; anchors.fill:parent; enabled:!card.busy; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:card.request("play",modelData.id) }
+                    MouseArea { property bool keyChoice:true;  id:hit; anchors.fill:parent; enabled:!card.busy; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:card.request("play",modelData.id) }
                 }
             }
         }

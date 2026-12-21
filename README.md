@@ -100,6 +100,14 @@ Start Spotify Desktop and open **Dashboard → Media**. Click the cassette, past
 
 Both desktops share the local connection. [PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow) uses no client secret. Tokens are stored in plaintext in an owner-only file at `~/.config/kamikaze-spotify/session.json`. Keep it private. Run `python3 ~/.config/kamikazeos/bin/spotify.py disconnect` to remove it and revoke the app in Spotify account settings. Uninstalling a desktop leaves the connection intact.
 
+## Keyboard and Capture
+
+Open the dashboard. Left and Right cycle through its tabs in visual order. Up and Down move the focus ring among available controls. Enter activates the focused control. On a slider, Left and Right adjust the value. Move off the slider to switch tabs. Escape closes the panel. The cassette search field keeps normal text editing.
+
+The cloud tab draws a weather scene from the current conditions with a night palette, moving clouds, rain, fog, snow and a cold indicator. Animation pauses while hidden.
+
+In Capture, choose Full screen, Region or Active window, set a delay of 0–30 seconds and choose New capture. Use Pen, Arrow, Box, Redact or Crop. Redact paints a solid rectangle. Save a flattened PNG with Ctrl+S or choose a new path with Ctrl+Shift+S. Ctrl+C copies the image, Ctrl+Enter does both and Ctrl+Shift+Z redoes the last edit.
+
 ## Desktop and homelab update
 
 From the repository folder run `bash update-desktop.sh` after pulling changes on an existing installation. This backs up affected files, replaces the managed shell components, helpers and private Zsh profile, and removes the retired service from your local list. Log out and back in afterwards. The top bar keeps the time. The desktop clock and note overlays are gone.

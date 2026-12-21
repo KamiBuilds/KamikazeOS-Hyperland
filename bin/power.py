@@ -61,7 +61,9 @@ def main():
             store([key(guests[i]) for i in lb.curselection()]);w.destroy()
         ttk.Button(w,text='Save selection',command=save).pack(pady=12);w.mainloop();return
     g=next((x for x in guests if str(x['vmid'])==sys.argv[1]),None)
-    if not g or key(g) not in allowed():return messagebox.showinfo('Proxmox','Select this guest in Manage guests first.')
+    op=sys.argv[6] if len(sys.argv)>6 else None
+    if not g or (op!='ssh' and key(g) not in allowed()):
+        return messagebox.showinfo('Proxmox','Select this guest in Manage power first.')
     if len(sys.argv)>2 and sys.argv[2:6]!=[g['kind'],g['name'],g['node'],g['status']]:
         return messagebox.showerror('Proxmox','Guest changed. Refresh the list and try again.')
     w.deiconify()
@@ -76,7 +78,6 @@ def main():
             else:messagebox.showerror('Proxmox','Request rejected. HTTP '+str(status))
         except Exception:messagebox.showerror('Proxmox','Could not verify the request. Check guest status and task history before retrying.')
         w.destroy()
-    op=sys.argv[6] if len(sys.argv)>6 else None
     if op in actions(g):
         w.withdraw()
         submit(op)
@@ -93,7 +94,7 @@ def main():
         host=dest.get().strip()
         if (connect or host) and not valid(host):
             return messagebox.showerror('SSH','Use an SSH alias or user@host. Configure the port and key in ~/.ssh/config.')
-        if c!=pve.read() or key(g) not in allowed():return w.destroy()
+        if c!=pve.read():return w.destroy()
         data=targets()
         if host:data[target_id(g)]=host
         else:data.pop(target_id(g),None)

@@ -14,6 +14,16 @@ def summarize(rows):
         d=dict(name=r.get('name') or r.get('storage') or r.get('node','?'),node=r.get('node',''),status=r.get('status','unknown'),kind=kind,vmid=r.get('vmid',''),cpu=pct(r.get('cpu'),1) if r.get('cpu')!=None else None,ram=pct(r.get('mem'),r.get('maxmem')),disk=pct(r.get('disk'),r.get('maxdisk')),uptime=int((r.get('uptime') or 0)/3600))
         (nodes if kind=='node' else storage if kind=='storage' else guests).append(d)
     return dict(nodes=nodes,guests=guests,storage=storage,online=sum(x['status']=='online' for x in nodes),running=sum(x['status']=='running' for x in guests),time=datetime.datetime.now().strftime('%H:%M:%S'),error='' if nodes else 'No visible nodes. Check audit permissions.')
+def dashboard(c):
+    result=check(c)
+    try:
+        selected=json.loads(FILE.with_name("guests.json").read_text())
+    except (OSError,ValueError):
+        selected=[]
+    for g in result.get('guests',[]):
+        g['powerEnabled']=[g['kind'],str(g['vmid']),g['name']] in selected
+    return result
+
 def fetch(c):
     host,port=endpoint(c['url'])
     ctx=ssl.create_default_context(cafile=c.get('ca') or None)
@@ -55,8 +65,9 @@ def setup():
         if result['error']:return messagebox.showerror('Connection test',result['error'])
         FILE.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
         with tempfile.NamedTemporaryFile(mode='w',dir=FILE.parent,delete=False) as tmp:json.dump(c,tmp)
-        FILE.with_name("guests.json").unlink(missing_ok=True)
-        FILE.with_name("ssh.json").unlink(missing_ok=True)
+        if old.get('url')!=c['url'] or old.get('id')!=c['id']:
+            FILE.with_name("guests.json").unlink(missing_ok=True)
+            FILE.with_name("ssh.json").unlink(missing_ok=True)
         os.replace(tmp.name,FILE);w.destroy()
     ttk.Button(f,text='Choose CA file',command=browse).grid(row=10,column=1)
     ttk.Button(f,text='Test and save',command=save).grid(row=13,column=0)
@@ -65,5 +76,5 @@ if __name__=='__main__':
     if sys.argv[1:]==['setup']:setup()
     else:
         try:
-            c=read();print(json.dumps(c if 'error' in c else check(c)))
+            c=read();print(json.dumps(c if 'error' in c else dashboard(c)))
         except Exception:print(json.dumps({'error':'Check local settings'}))

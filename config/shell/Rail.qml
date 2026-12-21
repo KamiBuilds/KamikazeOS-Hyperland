@@ -11,7 +11,7 @@ Item {
     component Blade: Rectangle {
         radius:5
         color:Theme.glass
-        border.color:Theme.border
+        border.color:Theme.accent
         transform: Matrix4x4 { matrix:Qt.matrix4x4(1,-0.23,0,5, 0,1,0,0, 0,0,1,0, 0,0,0,1) }
     }
     Blade { x:13;y:6;width:286;height:40 }
@@ -38,15 +38,15 @@ Item {
     }
     Rectangle { x:318;y:25;height:1;width:Math.max(0,rail.width/2-435);color:Theme.border }
     Blade { anchors.horizontalCenter:parent.horizontalCenter;y:6;height:40;width:206;visible:rail.width>=850 }
-    Text { anchors.centerIn:parent;text:rail.clock;visible:rail.width>=850;font.pixelSize:14;font.letterSpacing:1;color:Theme.fg }
+    Text { anchors.centerIn:parent;text:rail.clock;visible:rail.width>=850;font.pixelSize:14;font.letterSpacing:1;color:Theme.accent }
     Rectangle { x:rail.width/2+117;y:25;height:1;width:Math.max(0,rail.width/2-240);color:Theme.border }
     Item {
         x:rail.width-105;y:6;width:92;height:40
-        Blade { anchors.fill:parent;color:rail.opened||trigger.containsMouse?Theme.accent:Theme.glass }
+        Blade { anchors.fill:parent;color:Theme.accent; border.color:rail.opened?Theme.fg:Theme.accent; border.width:rail.opened?2:1 }
         Row {
             anchors.centerIn:parent;spacing:4
-            Repeater { model:3;Rectangle {required property int index;width:3;height:9+index*4;y:9-index*2;color:rail.opened||trigger.containsMouse?Theme.onAccent:Theme.fg;rotation:13} }
-            Text { text:"  ⌄";font.pixelSize:20;color:rail.opened||trigger.containsMouse?Theme.onAccent:Theme.fg;rotation:rail.opened?180:0;Behavior on rotation { NumberAnimation { duration:190 } } }
+            Repeater { model:3;Rectangle {required property int index;width:3;height:9+index*4;y:9-index*2;color:Theme.onAccent;rotation:13} }
+            Text { text:"  ⌄";font.pixelSize:20;color:Theme.onAccent;rotation:rail.opened?180:0;Behavior on rotation { NumberAnimation { duration:190 } } }
         }
         MouseArea {id:trigger;anchors.fill:parent;hoverEnabled:true;onClicked:rail.menu()}
     }

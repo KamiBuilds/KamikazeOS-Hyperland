@@ -5,6 +5,7 @@ import "."
 ColumnLayout {
     id:nav
     required property int current
+    readonly property var order:[5,6,1,7,8,0,2,4,3]
     signal pick(int page)
     signal closeRequested()
     readonly property var names:["System","Wi-Fi & network","Homelab","Quick actions","Proxmox","Music","Audio outputs","Bluetooth","Weather"]
@@ -14,7 +15,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth:true; spacing:2
         Repeater {
-            model:[5,6,1,7,8,0,2,4,3]
+            model:nav.order
             Rectangle {
                 id:tile
                 required property int modelData

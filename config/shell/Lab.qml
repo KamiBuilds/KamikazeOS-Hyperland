@@ -13,8 +13,12 @@ ColumnLayout {
         Pill { label:"Setup"; onClicked:lab.setup() }
         Pill { label:"Refresh"; onClicked:lab.refresh() }
     }
-    Text { Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; text:lab.info.error==="Setup"?"Connect a read-only API token to see nodes, guests and storage.":lab.info.error||("Updated "+lab.info.time+"   ·   "+lab.info.running+" guests running") }
-    Pill { label:"Manage guests"; onClicked:lab.manage(["choose"]) }
+    Text { Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; text:lab.info.error==="Setup"?"Connect a Proxmox API token for monitoring and optional guest power controls. SSH uses your own guest login.":lab.info.error||("Updated "+lab.info.time+"   ·   "+lab.info.running+" guests running") }
+    RowLayout {
+        visible:!lab.info.error
+        Pill { label:"Manage power"; onClicked:lab.manage(["choose"]) }
+        Text { text:"SSH uses OpenSSH"; color:Theme.muted; font.pixelSize:12 }
+    }
     signal manage(var guest)
     Repeater {
         model:lab.info.nodes||[]
@@ -36,6 +40,7 @@ ColumnLayout {
             required property var modelData
             id:card
             property bool open:lab.expanded===String(modelData.vmid)
+            property bool powerEnabled:!!modelData.powerEnabled
             property bool up:modelData.status==="running"
             function request(op) {
                 lab.manage([String(modelData.vmid),modelData.kind,modelData.name,modelData.node,modelData.status,op])
@@ -44,16 +49,17 @@ ColumnLayout {
             clip:true; radius:16; color:Theme.surface
             border.color:open?Theme.accent:"transparent"
             Behavior on implicitHeight { NumberAnimation { duration:190; easing.type:Easing.OutCubic } }
-            MouseArea { width:parent.width; height:58; cursorShape:Qt.PointingHandCursor; onClicked:lab.expanded=card.open?"":String(card.modelData.vmid) }
+            MouseArea { property bool keyChoice:true;  width:parent.width; height:58; cursorShape:Qt.PointingHandCursor; onClicked:lab.expanded=card.open?"":String(card.modelData.vmid) }
             Text { anchors.right:parent.right; anchors.rightMargin:16; y:14; text:"⌄"; rotation:card.open?180:0; color:Theme.accent; font.pixelSize:19 }
             Flow {
                 id:buttons; x:12; y:58; width:parent.width-24; spacing:6; visible:card.open
-                Pill { visible:card.modelData.status==="stopped"; label:"Start"; selected:true; onClicked:card.request("start") }
-                Pill { visible:card.up; label:"Restart"; onClicked:card.request("reboot") }
-                Pill { visible:card.up; label:"Shut down"; onClicked:card.request("shutdown") }
+                Text { visible:!card.powerEnabled; height:34; verticalAlignment:Text.AlignVCenter; color:Theme.muted; text:"Power disabled" }
+                Pill { visible:card.powerEnabled && card.modelData.status==="stopped"; label:"Start"; selected:true; onClicked:card.request("start") }
+                Pill { visible:card.powerEnabled && card.up; label:"Restart"; onClicked:card.request("reboot") }
+                Pill { visible:card.powerEnabled && card.up; label:"Shut down"; onClicked:card.request("shutdown") }
                 Pill { label:card.up?"SSH ↗":"SSH settings"; selected:card.up; onClicked:card.request("ssh") }
-                Pill { visible:card.up; label:"Force stop…"; onClicked:card.request("stop") }
-                Pill { visible:card.up && card.modelData.kind==="qemu"; label:"Hard reset…"; onClicked:card.request("reset") }
+                Pill { visible:card.powerEnabled && card.up; label:"Force stop…"; onClicked:card.request("stop") }
+                Pill { visible:card.powerEnabled && card.up && card.modelData.kind==="qemu"; label:"Hard reset…"; onClicked:card.request("reset") }
             }
             Column {
                 x:12; y:10; width:parent.width-48; spacing:4

@@ -4,6 +4,12 @@ import QtQuick.Layouts
 import "."
 Item {
     id:root
+    property bool keyChoice:available
+    function nudge(direction) {
+        pending=Math.min(maximum,Math.max(0,(delay.running?pending:level)+direction*5))
+        delay.restart()
+    }
+    function activate(){nudge(1)}
     property real level:0
     property real maximum:100
     property real pending:0
