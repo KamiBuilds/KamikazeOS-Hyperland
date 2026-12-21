@@ -10,19 +10,61 @@ unit=kami-spotifyd.service
 service="$cfg/systemd/user/$unit"
 binary="$base/player/bin/spotifyd"
 config="$base/spotifyd.conf"
+# Opt-in Hyprland placement for the official client. Match only our exact lines on undo.
+placement='hl.window_rule({match={class="^([Ss]potify|com[.]spotify[.]Client)$"},workspace="special:kami-music silent"}) -- kami-cassette'
+toggle='hl.bind("SUPER + SHIFT + M",hl.dsp.workspace.toggle_special("kami-music")) -- kami-cassette'
+lua="$cfg/hypr/hyprland.lua"
+music_workspace() {
+    local mode=$1 backup
+    if [[ $mode == official ]]; then
+        [[ -f $lua && -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || { echo 'Run from Hyprland with a Lua config.'; return 1; }
+        if ! command -v spotify >/dev/null && ! flatpak info com.spotify.Client >/dev/null 2>&1; then
+            echo 'Install the Spotify desktop client first (native or Flatpak).'
+            return 1
+        fi
+        if grep -Fqx "$placement" "$lua" && grep -Fqx "$toggle" "$lua"; then return 0; fi
+        if grep -Eiq 'kami-cassette|SUPER[ ]*\+[ ]*SHIFT[ ]*\+[ ]*M"' "$lua"; then
+            echo 'Check your custom Super+Shift+M binding or existing cassette rule before enabling.'
+            return 1
+        fi
+    elif [[ ! -f $lua ]] || ! grep -Fqx -e "$placement" -e "$toggle" "$lua"; then
+        return 0
+    fi
+    mkdir -p "$base"
+    backup=$(mktemp "$base/hyprland.lua.XXXXXXXX")
+    cp "$lua" "$backup"
+    echo "Hyprland backup: $backup"
+    if [[ $mode == official ]]; then
+        printf '\n%s\n%s\n' "$placement" "$toggle" >> "$lua"
+    else
+        awk -v rule="$placement" -v key="$toggle" '$0!=rule && $0!=key' "$backup" > "$lua"
+    fi
+    if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+        if ! hyprctl reload >/dev/null || ! hyprctl configerrors > "$backup.errors" || grep -q '[^[:space:]]' "$backup.errors"; then
+            cat "$backup.errors" 2>/dev/null || true
+            cp "$backup" "$lua"
+            hyprctl reload >/dev/null || true
+            echo 'Could not load the workspace rule. Restored the previous config.'
+            return 1
+        fi
+        rm -f "$backup.errors"
+    fi
+}
 case ${1:-enable} in
   doctor|library) exec python3 -B bin/spotify.py "$1" ;;
-  disable)
+  official|disable)
+    music_workspace "$1"
     if [[ -e $service ]]; then systemctl --user disable --now "$unit"; fi
     rm -f "$base/background"
     echo "Desktop playback restored. Local authorizations retained."
+    if [[ $1 == official ]]; then echo "Play a song from the cassette. Super+Shift+M shows or hides new Spotify windows."; fi
     exit ;;
   status)
     if [[ -f $base/background ]]; then echo "Background playback selected"; else echo "Desktop playback selected"; fi
     systemctl --user status "$unit" --no-pager -n 0
     exit ;;
   enable|login|source) ;;
-  *) echo 'Usage: bash cassette.sh [enable|login|status|disable|source|doctor|library]'; exit 2 ;;
+  *) echo 'Usage: bash cassette.sh [enable|login|status|official|disable|source|doctor|library]'; exit 2 ;;
 esac
 [[ $cfg =~ ^/[a-zA-Z0-9._/-]+$ ]] || { echo 'Unsupported config path'; exit 1; }
 mkdir -p "$base" "$cfg/systemd/user" "$base/auth"
