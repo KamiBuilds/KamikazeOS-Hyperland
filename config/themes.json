@@ -4,5 +4,8 @@
  "makima":{"label":"Makima · Porcelain","wallpaper":"makima.jpg","accent":"#a0243d","bg":"#f1eeee","panel":"#faf8f8","surface":"#e7e0e2","border":"#cdb8bd","fg":"#251c20","muted":"#64535b","on":"#ffffff"},
  "2b":{"label":"2B · Lunar Eclipse","wallpaper":"2b.jpg","accent":"#c7d2e7","bg":"#101218","panel":"#1b2029","surface":"#303742","border":"#596474","fg":"#f0f3f8","muted":"#a7afbd","on":"#171c25"},
  "melancholia":{"label":"Melancholia · Rain","wallpaper":"melancholia.jpg","accent":"#a1bccd","bg":"#10151d","panel":"#1d2833","surface":"#30404c","border":"#516778","fg":"#e2edf4","muted":"#9eaebc","on":"#14212b"},
- "yoru":{"label":"Yoru · Crimson War","wallpaper":"yoru.jpg","accent":"#fc6676","bg":"#14090d","panel":"#221017","surface":"#3b1720","border":"#77303c","fg":"#ffe6e9","muted":"#d0a1a8","on":"#260b11"}
+ "yoru":{"label":"Yoru · Crimson War","wallpaper":"yoru.jpg","accent":"#fc6676","bg":"#14090d","panel":"#221017","surface":"#3b1720","border":"#77303c","fg":"#ffe6e9","muted":"#d0a1a8","on":"#260b11"},
+ "castle":{"label":"Castle · Moss Valley","wallpaper":"castle.jpg","accent":"#c2ce95","bg":"#151813","panel":"#21251c","surface":"#303629","border":"#525d44","fg":"#f8f5de","muted":"#b6bba3","on":"#151b10"},
+ "alley":{"label":"Alley · After the Rain","wallpaper":"alley.jpg","accent":"#ffb1ab","bg":"#151520","panel":"#1e1e2d","surface":"#323348","border":"#53536b","fg":"#f8eff2","muted":"#bbb9d1","on":"#29171e"},
+ "byakko":{"label":"Byakko · White Tiger","wallpaper":"byakko.jpg","accent":"#ffca99","bg":"#101c29","panel":"#192b3e","surface":"#263e54","border":"#486984","fg":"#fff4de","muted":"#b5cedc","on":"#241d17"}
 }

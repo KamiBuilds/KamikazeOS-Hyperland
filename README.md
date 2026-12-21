@@ -77,21 +77,18 @@ Use `bash install.sh --configs-only` if dependencies are already present. Instal
 
 Both editions scan **~/Wallpapers** and an existing readable **/Wallpapers**. Drop JPG, PNG or WebP files directly into the folder and reopen the carousel. Keep your originals there when upgrading. Each edition has its own selected wallpaper and palette. Midnight is the fallback.
 
-| Original preset and source | Accent | File | Availability |
+All eight wallpapers come with matching palettes. Click a thumbnail to open the bundled image. The first five titles link to the original source pages.
+
+| Preview | Preset | Accent | Resolution |
 |---|---|---|---|
-| [Kafka · Neon Rain](https://4kwallpapers.com/anime/kafka-honkai-star-19495.html) | `#e6a3d8` | `kafka.jpg` | Download and import |
-| [Makima · Porcelain](https://www.pixiewall.com/wallpaper/chainsaw-man-makima-gesture-finger-gun-pointing-7819) | `#a0243d` | `makima.jpg` | Download and import |
-| [2B · Lunar Eclipse](https://hdqwalls.com/wallpaper/3840x2160/2b-nier-automata-2026) | `#c7d2e7` | `2b.jpg` | Included · 3840 × 2160 |
-| [Melancholia · Rain](https://backiee.com/wallpaper/anime/269208) | `#a1bccd` | `melancholia.jpg` | Included · 1920 × 1080 |
-| [Yoru · Crimson War](https://www.pixiewall.com/wallpaper/yoru-chainsaw-man-war-devil-4k-15597) | `#fc6676` | `yoru.jpg` | Download and import |
-
-To complete the three linked presets, save the originals under the filenames above and run these commands after installation. Reopen the carousel and select the preset. The importer keeps the source file intact.
-
-```bash
-for id in kafka makima yoru; do
-  python3 ~/.config/kamikazeos/bin/wallpaper-import.py import "$id" "$HOME/Downloads/$id.jpg"
-done
-```
+| [<img src="config/wallpapers/kafka.jpg" width="164" alt="kafka">](config/wallpapers/kafka.jpg) | [Kafka · Neon Rain](https://4kwallpapers.com/anime/kafka-honkai-star-19495.html) | `#e6a3d8` | 2048 × 1152 |
+| [<img src="config/wallpapers/makima.jpg" width="164" alt="makima">](config/wallpapers/makima.jpg) | [Makima · Porcelain](https://www.pixiewall.com/wallpaper/chainsaw-man-makima-gesture-finger-gun-pointing-7819) | `#a0243d` | 2048 × 1152 |
+| [<img src="config/wallpapers/2b.jpg" width="164" alt="2b">](config/wallpapers/2b.jpg) | [2B · Lunar Eclipse](https://hdqwalls.com/wallpaper/3840x2160/2b-nier-automata-2026) | `#c7d2e7` | 3840 × 2160 |
+| [<img src="config/wallpapers/melancholia.jpg" width="164" alt="melancholia">](config/wallpapers/melancholia.jpg) | [Melancholia · Rain](https://backiee.com/wallpaper/anime/269208) | `#a1bccd` | 1920 × 1080 |
+| [<img src="config/wallpapers/yoru.jpg" width="164" alt="yoru">](config/wallpapers/yoru.jpg) | [Yoru · Crimson War](https://www.pixiewall.com/wallpaper/yoru-chainsaw-man-war-devil-4k-15597) | `#fc6676` | 2048 × 1152 |
+| [<img src="config/wallpapers/castle.jpg" width="164" alt="castle">](config/wallpapers/castle.jpg) | Castle · Moss Valley | `#c2ce95` | 1920 × 1080 |
+| [<img src="config/wallpapers/alley.jpg" width="164" alt="alley">](config/wallpapers/alley.jpg) | Alley · After the Rain | `#ffb1ab` | 2048 × 1152 |
+| [<img src="config/wallpapers/byakko.jpg" width="164" alt="byakko">](config/wallpapers/byakko.jpg) | Byakko · White Tiger | `#ffca99` | 2048 × 1152 |
 
 See [source links](config/wallpapers/sources.json), [palettes](config/themes.json) and the [font license](config/kitty/fonts/LICENSE). Artwork belongs to its respective creators.
 
