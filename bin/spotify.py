@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 ROOT = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home()/".config")/"kamikaze-spotify"
 CACHE = ROOT/"session.json"
 REDIRECT = "http://127.0.0.1:8765/callback"
-SCOPES = "user-read-playback-state user-modify-playback-state"
+SCOPES = "user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative"
 ACCOUNT = "https://accounts.spotify.com"
 SETUP = "Connect Spotify once with the README setup command, or paste a Spotify track link."
 TRACK = re.compile(r"(?:spotify:track:|https://open\.spotify\.com/(?:intl-[a-zA-Z-]+/)?track/)([a-zA-Z0-9]{22})/?(?:[?#].*)?")
@@ -153,6 +153,61 @@ def devices():
             if d.get("id") and not d.get("is_restricted") and not d.get("is_private_session")]
     return {"devices":rows,"message":"" if rows else "No available devices. Wake your Spotify device and retry."}
 
+def playlists(query):
+    token=access()
+    if CACHE.is_file() and 'playlist-read-private' not in json.loads(CACHE.read_text()).get('scope','').split():
+        raise Notice("Run spotify.py authorize-playlists once to access your library.")
+    needle=query.strip().casefold()
+    rows=[]
+    for offset in range(0,100001,50):
+        page=fetch("https://api.spotify.com/v1/me/playlists?limit=50&offset="+str(offset), token=token)
+        for item in page.get("items") or []:
+            if not item or not re.fullmatch('[a-zA-Z0-9]{22}',item.get('id') or ''):continue
+            name=item.get('name') or 'Untitled'
+            if needle not in name.casefold():continue
+            owner=(item.get('owner') or {}).get('display_name') or 'Spotify'
+            rows.append(dict(id=item['id'],name=name,artist=owner,playlist=True))
+            if len(rows)==8:
+                return {"tracks":rows,"message":"Showing eight matches · type more to narrow the list."}
+        if not page.get('next') or not page.get('items'):break
+    return {"tracks":rows,"message":"" if rows else "No matching saved playlists."}
+
+
+def background_player():
+    """Activate our systemd instance only when a local play request arrives."""
+    unit='kami-spotifyd.service'
+    def run(*cmd):
+        return subprocess.run(cmd,capture_output=True,text=True,timeout=6)
+    if run('systemctl','--user','start',unit).returncode:
+        raise Notice("Spotifyd failed to start. Run bash cassette.sh status.")
+    deadline=time.monotonic()+15
+    activated=False
+    while time.monotonic()<deadline:
+        pid=run('systemctl','--user','show','-p','MainPID','--value',unit).stdout.strip()
+        if pid.isdigit() and int(pid)>0:
+            name='spotifyd.instance'+pid
+            if name in run('playerctl','-l').stdout.splitlines():return name
+            if not activated:
+                activated=run('busctl','--user','call','rs.'+name,'/rs/spotifyd/Controls',
+                              'rs.spotifyd.Controls','TransferPlayback').returncode==0
+        time.sleep(.5)
+    raise Notice("Spotifyd is not ready. Check bash cassette.sh status or sign in again.")
+
+
+def shuffle(state,device=None):
+    if state not in ('on','off'):raise Notice("Choose shuffle on or off.")
+    if device:
+        player_api("shuffle?"+url.urlencode(dict(device_id=device,state='true' if state=='on' else 'false')), {})
+    else:
+        players=subprocess.run(['playerctl','-l'],capture_output=True,text=True,timeout=4).stdout.splitlines()
+        kind='spotifyd' if (ROOT/'background').exists() else 'spotify'
+        name=next((x for x in players if x.split('.')[0].lower()==kind),None)
+        if not name:raise Notice("Start a playlist on this laptop first.")
+        if subprocess.run(['playerctl','--player',name,'shuffle',state],capture_output=True,timeout=5).returncode:
+            raise Notice("Shuffle unavailable on this player.")
+    return {"message":"Shuffle "+state,"shuffle":state=='on'}
+
+
 def launch():
     if shutil.which("spotify"):
         cmd=["spotify"]
@@ -164,20 +219,22 @@ def launch():
     subprocess.Popen(cmd,start_new_session=True,stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 
-def play(track,device=None):
+def play(track,device=None,playlist=False):
     if not re.fullmatch("[a-zA-Z0-9]{22}",track):
         raise Notice("Invalid track.")
+    uri=("spotify:playlist:" if playlist else "spotify:track:")+track
     if device is not None:
         if not device.strip() or len(device)>256:
             raise Notice("Choose a Spotify device.")
-        player_api("play?"+url.urlencode(dict(device_id=device)),{"uris":["spotify:track:"+track]})
+        player_api("play?"+url.urlencode(dict(device_id=device)),{"context_uri":uri} if playlist else {"uris":[uri]})
         return {"remote":True}
     def run(*args):
         return subprocess.run(["playerctl",*args],capture_output=True,text=True,timeout=4)
     def player():
         return next((p for p in run("-l").stdout.splitlines()
                      if p.lower().split(".")[0]=="spotify"),None)
-    name=player()
+    background=(ROOT/'background').exists()
+    name=background_player() if background else player()
     if not name:
         launch()
         deadline=time.monotonic()+15
@@ -186,21 +243,23 @@ def play(track,device=None):
             name=player()
         if not name:
             raise Notice("Spotify did not become ready. Check sign-in and retry.")
-    if run("--player",name,"open","spotify:track:"+track).returncode:
-        raise Notice("Spotify declined this track. Check the desktop app.")
+    if run("--player",name,"open",uri).returncode:
+        raise Notice("Spotify declined playback. Check your selected player.")
     return {"sent":True}
 
 def main(args):
     if args==["disconnect"]:
         CACHE.unlink(missing_ok=True)
         return {"message":"Local Spotify credentials removed."}
-    if args in (["connect"],["authorize-devices"],["status"]):
+    if args in (["connect"],["authorize-devices"],["authorize-playlists"],["status"]):
         if CACHE.is_file():
             saved=json.loads(CACHE.read_text())
             try:
                 access()
             except Expired:
                 if args==["status"]: raise
+                return connect(saved["client"])
+            if args==["authorize-playlists"] and not set(SCOPES.split()).issubset(saved.get("scope","").split()):
                 return connect(saved["client"])
             if args==["authorize-devices"] and not set(SCOPES.split()).issubset(saved.get("scope","").split()):
                 # Older versions did not record scopes. Check first to avoid unnecessary consent.
@@ -213,6 +272,9 @@ def main(args):
         return connect(input("Spotify Client ID: ").strip())
     if args in (["devices"],["devices",""]):
         return devices()
+    if len(args)==2 and args[0]=="playlists":return playlists(args[1])
+    if len(args) in (2,3) and args[0]=="playlist":return play(*args[1:],playlist=True)
+    if len(args) in (2,3) and args[0]=="shuffle":return shuffle(*args[1:])
     if len(args)==3 and args[0]=="play":
         return play(args[1],args[2])
     if len(args)==2 and args[0] in ("search","play"):

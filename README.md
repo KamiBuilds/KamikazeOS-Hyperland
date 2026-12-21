@@ -97,9 +97,20 @@ Update both installations with `bash update-desktop.sh` in each checkout. Use th
 
 ## Spotify cassette
 
-Open **Dashboard → Media**. Click the cassette, paste a full Spotify track link or a `spotify:track:` URI, press Enter and click the result to play it locally. Escape closes search. Playback uses playerctl and targets Spotify only. The tape title follows the actual player. Choosing a track starts an installed Spotify desktop app on demand (native or Flatpak). Sign in once first.
+Open **Dashboard → Media**. Click the cassette, paste a full Spotify track link or a `spotify:track:` URI, press Enter and click the result to play it locally. Escape closes search. Playback uses playerctl and targets Spotify only. The tape title follows the actual player. By default, choosing a track starts an installed Spotify desktop app on demand (native or Flatpak). Sign in once first.
 
 For playback elsewhere with the laptop client closed, select **Connect**, pick a Premium Spotify device, then click a track. The output resets to Laptop when you close search. Transport and volume stay local.
+
+### Background playback and saved playlists
+
+Run `bash cassette.sh enable` once from this checkout as your normal Fedora user. This installs build dependencies with DNF, compiles [Spotifyd 0.4.2](https://github.com/Spotifyd/spotifyd/tree/v0.4.2) with Cargo and starts a shared per-user systemd service. Allow time for the first build. Spotifyd is an unofficial player requiring Premium. Its PulseAudio backend works with Fedora's PipeWire Pulse service. LAN discovery is disabled.
+
+1. Open the Spotifyd sign-in URL in your browser and approve playback. Use the same Spotify account for the cassette. Spotifyd keeps its own credentials under `~/.config/kamikaze-spotify/auth`.
+2. Approve access to private and collaborative playlists in the browser if asked. Existing cassette users can reuse their saved client ID. For a first connection see the Web API setup below. Repeat just this step with `python3 bin/spotify.py authorize-playlists`.
+3. Open **Media → Playlists**. Enter a name and press Enter, or submit a blank search to browse the first eight. Search filters your own and followed playlists by name. Use Down and Enter to play a match. Click the tape for individual songs. Toggle **Shuffle** after playback starts.
+4. Laptop playback now uses the background player. If it is unavailable the cassette reports an error and leaves the desktop app closed. Choosing Connect explicitly targets the selected device. Its shuffle indicator reflects the last setting sent during this selection.
+
+Run `bash cassette.sh status` to check the service or `bash cassette.sh login` to repeat Spotifyd authorization. Run `bash cassette.sh disable` to stop autostart and restore desktop playback for both editions. This retains the local build and authorizations. Disable it separately when removing the last desktop. Only one setup is needed per Linux user. Both checkouts need the updated dashboard files.
 
 ### Enable title and artist search
 

@@ -403,13 +403,20 @@ Scope {
                         }
                         MusicCard {
                             id:musicCard
+                            onFocusResult:{
+                                const first=navPane.options().find(item=>item.musicResult===true)
+                                if(!first)return
+                                navPane.forceActiveFocus()
+                                navPane.cursor=first
+                                navPane.move(0)
+                            }
                             onSearchingChanged:if(!searching && root.navigating)navPane.forceActiveFocus()
                             busy:spotifyJob.running
                             onVisibleChanged:if (!visible) searching=false
                             onRequest:(operation,value)=>{
                                 if (spotifyJob.running) return
-                                notice=operation==="play"?"Sending to Spotify…":operation==="devices"?"Finding devices…":"Searching Spotify…"
-                                spotifyJob.command=["python3",root.base+"/bin/spotify.py",operation,value].concat(operation==="play" && musicCard.deviceId ? [musicCard.deviceId] : [])
+                                notice=operation==="shuffle"?"Updating shuffle…":operation.startsWith("play") && operation!=="playlists"?"Sending to Spotify…":operation==="devices"?"Finding devices…":"Searching Spotify…"
+                                spotifyJob.command=["python3",root.base+"/bin/spotify.py",operation,value].concat(["play","playlist","shuffle"].includes(operation) && musicCard.deviceId ? [musicCard.deviceId] : [])
                                 spotifyJob.running=true
                             }
                             visible:root.tab===5; Layout.fillWidth:true; media:root.desktop.media; onCommand:args=>root.control(args) }

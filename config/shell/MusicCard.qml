@@ -6,11 +6,24 @@ Rectangle {
     property var media:({available:false,title:"Nothing playing",artist:"",art:"",playing:false,volume:0,position:0,length:0,player:""})
     property bool searching:false
     property bool busy:false
+    property bool libraryMode:false
+    property bool remoteShuffle:false
+    readonly property bool shuffled:deviceId ? remoteShuffle : !!media.shuffle
+    function openSearch(library) {
+        if (busy) return
+        if (libraryMode!==library) {
+            matches=[]; outputs=[]; notice=""; query.text=""
+        }
+        libraryMode=library
+        searching=true
+        Qt.callLater(()=>{ if (card.searching) query.forceActiveFocus() })
+    }
     property var matches:[]
     property var outputs:[]
     property string deviceId:""
     property string deviceName:""
     function chooseOutput(key,name) {
+        remoteShuffle=false
         deviceId=key
         deviceName=name
         outputs=[]
@@ -18,17 +31,20 @@ Rectangle {
     }
     property string notice:""
     signal request(string operation, string value)
+    signal focusResult()
     onSearchingChanged: {
         if (searching) Qt.callLater(()=>{ if (card.searching) query.forceActiveFocus() })
-        else { query.focus=false; query.text=""; matches=[]; chooseOutput("","") }
+        else { libraryMode=false; query.focus=false; query.text=""; matches=[]; chooseOutput("","") }
     }
     function lookup() {
-        if (busy || !query.text.trim()) return
+        if (busy || (!libraryMode && !query.text.trim())) return
         matches=[]
-        request("search",query.text.trim())
+        outputs=[]
+        request(libraryMode?"playlists":"search",query.text.trim())
     }
     function receive(response) {
-        if (!searching) return
+        if (response.shuffle!==undefined && deviceId) remoteShuffle=response.shuffle
+        if (!searching) { notice=response.message||""; return }
         if (response.sent) { searching=false; return }
         if (response.remote) { notice="Sent to "+deviceName+". Controls below stay local."; return }
         if (response.devices) outputs=response.devices
@@ -61,19 +77,30 @@ Rectangle {
         Tape {
             Layout.fillWidth:true; playing:card.media.playing; title:card.media.title
             border.color:hot.containsMouse ? Theme.accent : Theme.border
-            Text { x:14; anchors.bottom:parent.bottom; anchors.bottomMargin:12; color:Theme.accent; font.pixelSize:11; text:card.searching?"×  Close":"⌕  Search" }
+            Text { x:14; anchors.bottom:parent.bottom; anchors.bottomMargin:12; color:Theme.accent; font.pixelSize:11; text:card.searching && !card.libraryMode?"×  Close":"⌕  Search songs" }
             MouseArea {
                 id:hot
                 property bool keyChoice:true
                 anchors.fill:parent; hoverEnabled:true; cursorShape:Qt.PointingHandCursor
-                onClicked:card.searching=!card.searching
+                onClicked: { if(card.searching && !card.libraryMode)card.searching=false; else card.openSearch(false) }
                 // Keyboard activation must never toggle an open search closed.
                 function activate() {
-                    if (!card.searching) card.searching=true
+                    if (!card.searching || card.libraryMode) card.openSearch(false)
                     else { query.forceActiveFocus(); card.lookup() }
                 }
             }
         }
+        RowLayout {
+            Layout.fillWidth:true; spacing:6
+            Pill { label:"♫  Playlists"; selected:card.libraryMode; available:!card.busy; onClicked:card.openSearch(true) }
+            Item { Layout.fillWidth:true }
+            Pill {
+                label:card.shuffled?"Shuffle on":"Shuffle off"; selected:card.shuffled
+                available:!card.busy && (!!card.deviceId || card.media.player.toLowerCase().startsWith("spotify"))
+                onClicked:card.request("shuffle",card.shuffled?"off":"on")
+            }
+        }
+        Text { visible:!card.searching && !!text; Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; text:card.notice; font.pixelSize:12 }
         ColumnLayout {
             visible:card.searching; Layout.fillWidth:true; spacing:6
             RowLayout {
@@ -81,7 +108,7 @@ Rectangle {
                 Rectangle {
                     Layout.fillWidth:true; implicitHeight:36; radius:9; color:Theme.surface
                     border.color:query.activeFocus?Theme.accent:Theme.border
-                    Text { anchors.left:parent.left; anchors.leftMargin:10; anchors.verticalCenter:parent.verticalCenter; visible:!query.text; text:"Song, artist or Spotify link"; color:Theme.muted; font.pixelSize:13 }
+                    Text { anchors.left:parent.left; anchors.leftMargin:10; anchors.verticalCenter:parent.verticalCenter; visible:!query.text; text:card.libraryMode?"Playlist name or Enter to browse":"Song, artist or Spotify link"; color:Theme.muted; font.pixelSize:13 }
                     TextInput {
                         id:query; anchors.fill:parent; anchors.leftMargin:10; anchors.rightMargin:10
                         verticalAlignment:TextInput.AlignVCenter; clip:true; color:Theme.fg; font.pixelSize:13
@@ -96,10 +123,13 @@ Rectangle {
                             }
                         }
                         Keys.onEscapePressed:card.searching=false
-                        Keys.onDownPressed:parent.forceActiveFocus()
+                        Keys.onDownPressed:{
+                            if (card.matches.length && !card.outputs.length) card.focusResult()
+                            else parent.forceActiveFocus()
+                        }
                     }
                 }
-                Pill { label:card.busy?"…":"Search"; selected:true; available:!card.busy && !!query.text.trim(); onClicked:card.lookup() }
+                Pill { label:card.busy?"…":"Search"; selected:true; available:!card.busy && (card.libraryMode || !!query.text.trim()); onClicked:card.lookup() }
                 Pill { label:"×"; onClicked:card.searching=false }
             }
             RowLayout {
@@ -107,7 +137,7 @@ Rectangle {
                 Pill { label:"Laptop"; selected:!card.deviceId; available:!card.busy; onClicked:card.chooseOutput("","") }
                 Pill { label:card.outputs.length?"Close":"Connect"; selected:!!card.deviceId; available:!card.busy
                     onClicked: { if(card.outputs.length)card.outputs=[]; else card.request("devices","") } }
-                Text { Layout.fillWidth:true; text:card.deviceName||"Start app on play"; textFormat:Text.PlainText
+                Text { Layout.fillWidth:true; text:card.deviceName||(card.media.background?"Spotifyd · background":"Start app on play"); textFormat:Text.PlainText
                     color:Theme.muted; font.pixelSize:12; elide:Text.ElideRight }
             }
             Repeater {
@@ -134,7 +164,7 @@ Rectangle {
                         Text { width:parent.width; text:modelData.name; textFormat:Text.PlainText; color:Theme.fg; font.pixelSize:13; font.bold:true; elide:Text.ElideRight }
                         Text { width:parent.width; text:modelData.artist; textFormat:Text.PlainText; color:Theme.muted; font.pixelSize:11; elide:Text.ElideRight }
                     }
-                    MouseArea { property bool keyChoice:true;  id:hit; anchors.fill:parent; enabled:!card.busy; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:card.request("play",modelData.id) }
+                    MouseArea { property bool keyChoice:true;  id:hit; property bool musicResult:true; anchors.fill:parent; enabled:!card.busy; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:card.request(modelData.playlist?"playlist":"play",modelData.id) }
                 }
             }
         }

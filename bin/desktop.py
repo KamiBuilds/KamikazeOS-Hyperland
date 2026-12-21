@@ -65,12 +65,17 @@ def network():
     bt=run(["bluetoothctl","show"])
     devices=run(["bluetoothctl","devices","Connected"])
     return {"wifi":wifi=="enabled","wifiAvailable":wifi in ("enabled","disabled"),"ssid":ssid,"bluetooth":"Powered: yes" in bt,"btAvailable":"Powered:" in bt,"devices":[x.split(" ",2)[-1] for x in devices.splitlines() if x.startswith("Device ")]}
+def background_music():
+    base=pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home()/".config")
+    return (base/"kamikaze-spotify/background").exists()
 def player():
     players=run(["playerctl","-l"]).splitlines()
+    if background_music():
+        return next((x for x in players if x.split(".")[0]=="spotifyd"),"")
     return next((x for x in players if x.lower().startswith("spotify")),next(iter(players),""))
 def media():
     p=player()
-    if not p:return {"available":False,"title":"Nothing playing","artist":"","art":"","playing":False,"volume":0,"position":0,"length":0,"player":""}
+    if not p:return {"background":background_music(),"available":False,"title":"Nothing playing","artist":"","art":"","playing":False,"volume":0,"position":0,"length":0,"player":""}
     def q(*a):return run(["playerctl","--player",p,*a])
     def num(x):
         try:return float(x)
@@ -79,7 +84,7 @@ def media():
     values=q("metadata","--format","{{title}}\x1f{{artist}}\x1f{{mpris:artUrl}}\x1f{{mpris:length}}").split("\x1f")
     values=(values+[""]*4)[:4]
     art=values[2] if values[2].startswith(("https://","file://")) else ""
-    return {"available":True,"title":values[0] or "Unknown track","artist":values[1],"art":art,"playing":q("status")=="Playing","volume":round(num(q("volume"))*100),"position":num(q("position")),"length":num(values[3])/1e6,"player":p}
+    return {"background":background_music(),"shuffle":q("shuffle").lower()=="on" if p.startswith("spotify") else False,"available":True,"title":values[0] or "Unknown track","artist":values[1],"art":art,"playing":q("status")=="Playing","volume":round(num(q("volume"))*100),"position":num(q("position")),"length":num(values[3])/1e6,"player":p}
 def state():
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         inputs=pool.submit(streams); a=pool.submit(audio); n=pool.submit(network); m=pool.submit(media)
