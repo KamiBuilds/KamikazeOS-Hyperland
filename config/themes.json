@@ -1,0 +1,8 @@
+{
+ "midnight":{"label":"Midnight","wallpaper":"../wallpaper.png","accent":"#7ae0d8","bg":"#0b111c","panel":"#101a28","surface":"#1c2a3a","border":"#40596e","fg":"#dce8f4","muted":"#a8bbce","on":"#0b111c"},
+ "kafka":{"label":"Kafka · Neon Rain","wallpaper":"kafka.jpg","accent":"#e6a3d8","bg":"#15111e","panel":"#21192b","surface":"#38283f","border":"#624b69","fg":"#f3ddeb","muted":"#c3a9c5","on":"#201020"},
+ "makima":{"label":"Makima · Porcelain","wallpaper":"makima.jpg","accent":"#a0243d","bg":"#f1eeee","panel":"#faf8f8","surface":"#e7e0e2","border":"#cdb8bd","fg":"#251c20","muted":"#64535b","on":"#ffffff"},
+ "2b":{"label":"2B · Lunar Eclipse","wallpaper":"2b.jpg","accent":"#c7d2e7","bg":"#101218","panel":"#1b2029","surface":"#303742","border":"#596474","fg":"#f0f3f8","muted":"#a7afbd","on":"#171c25"},
+ "melancholia":{"label":"Melancholia · Rain","wallpaper":"melancholia.jpg","accent":"#a1bccd","bg":"#10151d","panel":"#1d2833","surface":"#30404c","border":"#516778","fg":"#e2edf4","muted":"#9eaebc","on":"#14212b"},
+ "yoru":{"label":"Yoru · Crimson War","wallpaper":"yoru.jpg","accent":"#fc6676","bg":"#14090d","panel":"#221017","surface":"#3b1720","border":"#77303c","fg":"#ffe6e9","muted":"#d0a1a8","on":"#260b11"}
+}

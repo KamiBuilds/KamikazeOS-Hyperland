@@ -1,1 +1,112 @@
-# KamikazeOS-Hyperland
+# KamikazeOS / Hyprland
+
+**Fedora 45 · Wayland · hyprland** &nbsp; / &nbsp; [Other edition](https://github.com/KamiBuilds/KamikazeOS-Plasma) &nbsp; / &nbsp; [Proxmox, SSH & VPN](docs/CONNECTIONS.md) &nbsp; / &nbsp; [Wallpaper sources](#wallpapers)
+
+A five-workspace Hyprland session alongside KDE. Switch back to Plasma at the login screen whenever you want.
+
+![KamikazeOS top bar and dropdown](docs/preview.jpg)
+
+*Interface preview with simulated data. The installer leaves your current display manager in place.*
+
+## Start here
+
+Use a normal user account in Plasma Wayland. Review the installer and DNF transaction before accepting. Keep this checkout for rollback.
+
+The installer checks Fedora 45 x86_64 and asks before enabling the third-party [Hyprland COPR](https://github.com/AshBuk/Hyprland-Fedora). It backs up the affected Hyprland configs and selects legacy syntax for 0.50–0.54 or Lua for 0.55 and later 0.x releases.
+
+```bash
+git clone --branch hyprland https://github.com/KamiBuilds/KamikazeOS-Hyperland.git
+cd KamikazeOS-Hyperland
+bash install.sh --check
+bash install.sh --install
+```
+
+Log out, choose **Hyprland** in the session menu and sign in. The top-right arrow opens the icon strip. Changing the wallpaper updates the shell palette and Hyprlock background. System login uses a separate image.
+
+## Super shortcuts
+
+**Super** is the Windows or Meta key. The installer binds these only in Hyprland.
+
+| Keys | Action |
+|---|---|
+| Super + Return / I | Open Kitty / show system meters |
+| Super + D / Space | Dashboard / Fuzzel launcher |
+| Super + W | Browse wallpapers |
+| Super + 1–5 | Switch workspace |
+| Super + Shift + 1–5 | Move the active window to a workspace |
+| Super + arrows | Focus a nearby window |
+| Super + T | Study on workspace 5 with Packet Tracer and Jeremy’s IT Lab in Firefox |
+| Super + F / V / Q | Toggle fullscreen / float / close window |
+| Super + E / B | Open Dolphin / Google in the default browser |
+| Super + S | Search files |
+| Super + Shift + S / Print | Capture a region / full screen |
+| Super + G | Toggle reduced effects for gaming |
+| Super + L / Shift + Super + E | Lock / exit the session |
+| Media volume and brightness keys | Adjust output, mute or change brightness |
+
+Use F11 for Firefox’s own fullscreen. Run `bash extras.sh` for optional Satty or Swappy screenshot editing and FSearch through Flathub when available.
+
+### Optional Afterglow login
+
+Run `bash login.sh check` first. On Qt 6 SDDM, run `bash login.sh preview` with dummy credentials. Only enable with `bash login.sh enable` after checking the session chooser. This affects both desktops. Remove separately with `bash login.sh remove`. On Plasma Login Manager, select a background in KDE settings instead.
+
+## What gets installed
+
+| Component | What it does |
+|---|---|
+| Quickshell | Five workspace buttons and one dropdown for media, sound, Wi-Fi, Bluetooth, system meters, homelab, Proxmox, wallpapers and settings |
+| Kitty + Zsh | Separate 72% opacity profile with DepartureMono Nerd Font Mono. Run `kamifetch` for Arcanine at 85 columns or wider, or `kamistats` for meters |
+| Fastfetch, btop and duf | CPU, memory, uptime, root disk and mounted filesystem usage |
+| Playerctl and PulseAudio utilities | Playback and volume controls for compatible players and audio devices |
+| NetworkManager and OpenSSH integration | Saved VPN profiles, optional Cisco client and guest SSH sessions |
+
+Kitty uses **Ctrl + Shift + ↓ / ↑** for transparency. **Ctrl + Shift + Backspace** restores the preset and **Ctrl + Shift + 0** makes it opaque.
+
+<details>
+<summary>Exact packages requested by install.sh</summary>
+
+```text
+hyprland hyprlock hyprshutdown quickshell kitty zsh python3 fuzzel swaybg mako grim slurp wl-clipboard brightnessctl btop duf fastfetch playerctl pulseaudio-utils bluez python3-pillow python3-tkinter python3-pyqt6 fontconfig nm-connection-editor openssh-clients qt6-qtdeclarative
+```
+
+</details>
+
+Use `bash install.sh --configs-only` if dependencies are already present. Install Firefox, Packet Tracer, Spotify and Cisco Secure Client separately for those integrations. GPU drivers stay unchanged. [Connect your lab](docs/CONNECTIONS.md) for verified HTTPS monitoring and optional per-guest power controls.
+
+## Wallpapers
+
+Both editions scan **~/Wallpapers** and an existing readable **/Wallpapers**. Drop JPG, PNG or WebP files directly into the folder and reopen the carousel. Keep your originals there when upgrading. Each edition has its own selected wallpaper and palette. Midnight is the fallback.
+
+| Original preset and source | Accent | File | Availability |
+|---|---|---|---|
+| [Kafka · Neon Rain](https://4kwallpapers.com/anime/kafka-honkai-star-19495.html) | `#e6a3d8` | `kafka.jpg` | Download and import |
+| [Makima · Porcelain](https://www.pixiewall.com/wallpaper/chainsaw-man-makima-gesture-finger-gun-pointing-7819) | `#a0243d` | `makima.jpg` | Download and import |
+| [2B · Lunar Eclipse](https://hdqwalls.com/wallpaper/3840x2160/2b-nier-automata-2026) | `#c7d2e7` | `2b.jpg` | Included · 3840 × 2160 |
+| [Melancholia · Rain](https://backiee.com/wallpaper/anime/269208) | `#a1bccd` | `melancholia.jpg` | Included · 1920 × 1080 |
+| [Yoru · Crimson War](https://www.pixiewall.com/wallpaper/yoru-chainsaw-man-war-devil-4k-15597) | `#fc6676` | `yoru.jpg` | Download and import |
+
+To complete the three linked presets, save the originals under the filenames above and run these commands after installation. Reopen the carousel and select the preset. The importer keeps the source file intact.
+
+```bash
+for id in kafka makima yoru; do
+  python3 ~/.config/kamikazeos/bin/wallpaper-import.py import "$id" "$HOME/Downloads/$id.jpg"
+done
+```
+
+See [source links](config/wallpapers/sources.json), [palettes](config/themes.json) and the [font license](config/kitty/fonts/LICENSE). Artwork belongs to its respective creators.
+
+## Restore from Plasma
+
+Run `bash install.sh --rollback` from this checkout in Plasma or a TTY. This restores the backed-up Hyprland configuration. The COPR remains enabled. Review installed packages and dependencies before disabling it or removing RPMs.
+
+Both removal paths retain packages, personal images and shared connection settings. Revoke unused Proxmox tokens on the server.
+
+## Development
+
+Edit [the shell](config/shell/shell.qml), [the terminal](config/kitty/kitty.conf) or [the helpers](bin/). The following tests use simulated services and isolated installs. Check actual hardware, compositor effects and live VPN or Proxmox connections on your own system.
+
+```bash
+python3 -B -m unittest discover -s tests
+bash tests/test_rail.sh
+bash tests/test_rollback.sh
+```

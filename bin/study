@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -eu
+base=$(dirname "$0")
+fail(){ notify-send "Study workspace" "$1" || echo "$1" >&2; exit 1; }
+if command -v packettracer >/dev/null; then pt=(packettracer)
+elif [[ -x /opt/pt/packettracer ]]; then pt=(/opt/pt/packettracer)
+elif [[ -x /opt/pt/bin/PacketTracer ]]; then pt=(/opt/pt/bin/PacketTracer)
+else fail "Install Packet Tracer first or add packettracer to PATH."; fi
+if command -v firefox >/dev/null; then browser=(firefox)
+elif flatpak info org.mozilla.firefox >/dev/null 2>&1; then browser=(flatpak run org.mozilla.firefox)
+else fail "Firefox is needed for the separate video window."; fi
+"$base/control" workspace 5
+sleep .35
+"${pt[@]}" &
+sleep 1
+[[ $(hyprctl -j activeworkspace | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])') == 5 ]] || exit 0
+exec "${browser[@]}" --new-window 'https://www.youtube.com/@JeremysITLab'

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -eu
+base="${XDG_CONFIG_HOME:-$HOME/.config}/kamikazeos"
+case "${1:-}" in
+ terminal|fetch|storage|gpu|monitor) exec "$base/bin/kami-kitty" "$1" ;;
+ dashboard) exec quickshell -p "$base/shell/shell.qml" ipc call dashboard toggle ;;
+ walls) quickshell -p "$base/shell/shell.qml" ipc call dashboard walls || exec python3 "$base/bin/gallery.py" ;;
+ studio) exec python3 "$base/bin/gallery.py" ;;
+ launcher) exec fuzzel --config "$base/fuzzel.ini" ;;
+ files)
+   if command -v fsearch >/dev/null; then exec fsearch; fi
+   if flatpak info io.github.cboxdoerfer.FSearch >/dev/null 2>&1; then exec flatpak run io.github.cboxdoerfer.FSearch; fi
+   exec python3 "$base/bin/find-files.py" ;;
+ study) exec "$base/bin/study" ;;
+ screenshot|screen)
+   sleep .35
+   mkdir -p "$HOME/Pictures/Screenshots"
+   out="$HOME/Pictures/Screenshots/Kami-$(date +%Y%m%d-%H%M%S-%N).png"
+   if [[ $1 == screenshot ]]; then region=$(slurp) || exit 0; grim -g "$region" "$out"; else grim "$out"; fi
+   wl-copy --type image/png < "$out" || true
+   if command -v satty >/dev/null; then exec satty --filename "$out" --output-filename "${out%.png}-edited.png"; fi
+   if command -v swappy >/dev/null; then exec swappy -f "$out" -o "${out%.png}-edited.png"; fi
+   notify-send "Screenshot saved and copied" "$out" || true ;;
+ lock) exec hyprlock --config "$base/hypr/hyprlock.conf" ;;
+ game)
+   # Toggle only visual effects for the current session; reload restores defaults.
+   if [[ -f "$XDG_RUNTIME_DIR/kamikaze-game-${HYPRLAND_INSTANCE_SIGNATURE}" ]]; then
+     hyprctl reload; python3 "$base/bin/theme.py" restore >/dev/null; rm -f "$XDG_RUNTIME_DIR/kamikaze-game-${HYPRLAND_INSTANCE_SIGNATURE}"
+   else
+     if [[ $(cat "$base/config-format") == lua ]]; then
+       hyprctl eval 'hl.config({animations={enabled=false},decoration={blur={enabled=false},shadow={enabled=false}}})'
+     else
+       hyprctl --batch 'keyword animations:enabled false; keyword decoration:blur:enabled false; keyword decoration:shadow:enabled false'
+     fi
+     touch "$XDG_RUNTIME_DIR/kamikaze-game-${HYPRLAND_INSTANCE_SIGNATURE}"
+   fi ;;
+ wallpaper-source)
+   exec python3 "$base/bin/wallpaper-import.py" open "${2:-}" ;;
+ workspace)
+   [[ "${2:-}" =~ ^[1-5]$ ]] || exit 1
+   if [[ $(cat "$base/config-format") == lua ]]; then
+     exec hyprctl eval "hl.dispatch(hl.dsp.focus({workspace=\"$2\"}))"
+   else exec hyprctl dispatch workspace "$2"; fi ;;
+ *) echo "terminal | fetch | storage | monitor | gpu | dashboard | launcher | screenshot | lock | game | workspace N"; exit 1 ;;
+esac

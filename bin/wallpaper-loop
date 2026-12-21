@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -u
+base="${XDG_CONFIG_HOME:-$HOME/.config}/kamikazeos"
+pid=""
+last=""
+cleanup(){ [[ -z "$pid" ]] || kill "$pid" 2>/dev/null || true; }
+trap cleanup EXIT
+trap 'exit 0' TERM INT
+while hyprctl version >/dev/null 2>&1; do
+    path=$(python3 "$base/bin/theme.py" state | python3 -c 'import json,sys; print(json.load(sys.stdin)["path"])') || path="$base/wallpaper.png"
+    if [[ "$path" != "$last" ]] || [[ -z "$pid" ]] || ! kill -0 "$pid" 2>/dev/null; then
+        cleanup
+        swaybg -i "$path" -m fill & pid=$!
+        last="$path"
+    fi
+    sleep 2
+done

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -eu
+base="${XDG_CONFIG_HOME:-$HOME/.config}/kamikazeos"
+# Only run in Hyprland. Clean up children when the compositor exits.
+[[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] || exit 1
+export XDG_CURRENT_DESKTOP=Hyprland
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE || true
+pids=()
+cleanup(){ for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done; }
+trap cleanup EXIT
+trap 'exit 0' TERM INT
+python3 "$base/bin/theme.py" restore >/dev/null || true
+mako --config "$base/mako.conf" & pids+=("$!")
+for agent in /usr/libexec/kf6/polkit-kde-authentication-agent-1 /usr/libexec/polkit-kde-authentication-agent-1 /usr/lib/polkit-kde-authentication-agent-1; do
+  if [[ -x "$agent" ]]; then "$agent" & pids+=("$!"); break; fi
+done
+mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/kamikazeos"
+quickshell -p "$base/shell/shell.qml" >"${XDG_STATE_HOME:-$HOME/.local/state}/kamikazeos/shell.log" 2>&1 & pids+=("$!")
+while hyprctl version >/dev/null 2>&1; do sleep 3; done

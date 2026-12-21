@@ -1,0 +1,9 @@
+[SddmGreeterTheme]
+Name=Kamikaze Afterglow
+Description=Midnight login for KamikazeOS
+Author=KamikazeOS
+Type=sddm-theme
+Version=1.5
+MainScript=Main.qml
+Theme-Id=kamikaze-afterglow
+QtVersion=6

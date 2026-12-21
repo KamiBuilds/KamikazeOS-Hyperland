@@ -1,0 +1,18 @@
+{
+ "modules":[
+  "break",
+  "title",
+  "separator",
+  {"type":"os","key":"System  "},
+  {"type":"kernel","key":"Kernel  "},
+  {"type":"wm","key":"Desktop "},
+  {"type":"shell","key":"Shell   "},
+  {"type":"cpu","key":"CPU     "},
+  {"type":"gpu","key":"GPU     "},
+  {"type":"memory","key":"RAM     "},
+  {"type":"disk","key":"Root    ","folders":"/"},
+  {"type":"uptime","key":"Uptime  "},
+  "break","colors","break"
+ ],
+ "display":{"separator":"  │  ","color":{"keys":"cyan","title":"cyan"},"percent":{"type":3}}
+}

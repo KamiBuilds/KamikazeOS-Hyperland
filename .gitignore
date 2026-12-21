@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.log
+.env*
+*.pem
+*.key
+access.json
+ssh.json
+gateway
+config/wallpapers/custom-*
+theme-state.json
+desktop.ini
+carousel.json
+Wallpapers/

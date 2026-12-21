@@ -1,0 +1,333 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+import Quickshell.Wayland
+import "."
+
+Scope {
+    id: root
+    property string base: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/kamikazeos"
+    property var metrics: ({cpu:0,ram:0,ramText:"Waiting",disks:[],interface:"Waiting",ip:"—",vpn:"—",rx:0,tx:0,battery:-1,temperature:null,host:"",kernel:""})
+    property var services: []
+    property string clock: Qt.formatDateTime(new Date(), "ddd dd MMM  ·  HH:mm")
+    property bool opened: false
+    property var dashboardScreen: null
+    property string telemetry: "Connecting…"
+    property int tab: 3
+    onTabChanged: { feedback=""; if (scroll) scroll.contentY=0; if (tabAnimation) tabAnimation.restart() }
+    property string feedback: ""
+    property var desktop: ({audio:[],network:{wifi:false,wifiAvailable:false,ssid:"",bluetooth:false,btAvailable:false,devices:[]},media:{available:false,title:"Nothing playing",artist:"",art:"",playing:false,volume:0,position:0,length:0,player:""}})
+    function control(args) {
+        if (commandProc.running) { feedback="Wait for the current action"; return }
+        feedback=""
+        commandProc.command=["python3",base+"/bin/desktop.py"].concat(args)
+        commandProc.running=true
+    }
+    function changeTheme(id) {
+        if (themeProc.running) return
+        themeProc.command=["python3",base+"/bin/theme.py","apply",id]
+        themeProc.running=true
+    }
+    Process {
+        id:commandProc
+        onExited: (exitCode,exitStatus)=> {
+            if (exitCode!==0) root.feedback="Action failed or device/player is unavailable."
+            if (!desktopProc.running) desktopProc.running=true
+        }
+    }
+    Process {
+        id:themeProc
+        onExited: (exitCode,exitStatus)=> {
+            root.feedback=exitCode===0?"Theme updated. If Kitty does not reload, press Ctrl+Shift+F5.":"Theme update failed."
+            Theme.refresh()
+        }
+    }
+    Process {
+        id:desktopProc
+        command:["python3",root.base+"/bin/desktop.py","state"]
+        running:true
+        stdout:StdioCollector { onStreamFinished: { try { root.desktop=JSON.parse(text) } catch(e) {} } }
+    }
+    Timer { interval:2500; running:true; repeat:true; onTriggered:if (!desktopProc.running) desktopProc.running=true }
+    function showTab(screen,t) {
+        root.tab=t
+        if (!root.opened || root.dashboardScreen!==screen) root.toggle(screen)
+    }
+    function action(args) { Quickshell.execDetached([base + "/bin/control"].concat(args)) }
+    function toggle(screen) {
+        if (opened && (!screen || dashboardScreen === screen)) opened = false
+        else {
+            dashboardScreen = screen || Quickshell.screens[0]
+            opened = true
+            if (!homelab.running) homelab.running = true
+        }
+    }
+    function openWalls(target) {
+        if(wallApply.running||wallIndex.running)return
+        if(chooser.visible){chooser.visible=false;return}
+        root.opened=false
+        chooser.screen=target||Quickshell.screens[0]
+        deck.message=""
+        wallIndex.running=true
+    }
+    IpcHandler {
+        target:"dashboard"
+        function toggle(): void { if(chooser.visible)chooser.visible=false;else root.toggle(null) }
+        function walls(): void { root.openWalls(null) }
+    }
+    Process {
+        id:wallIndex
+        command:["python3",root.base+"/bin/carousel.py","list"]
+        stdout:StdioCollector {
+            onStreamFinished:{
+                try {
+                    const rows=JSON.parse(text)
+                    chooser.visible=true
+                    Qt.callLater(()=>deck.reset(rows))
+                } catch(e) {root.action(["studio"])}
+            }
+        }
+    }
+    Process {
+        id:wallApply
+        onExited:(code,status)=>{
+            if(code===0){chooser.visible=false;Theme.refresh()}
+            else deck.message="Image unavailable. Reopen or import another picture."
+        }
+    }
+    PanelWindow {
+        id:chooser
+        visible:false
+        anchors { left:true;right:true }
+        color:"transparent"
+        exclusionMode:ExclusionMode.Ignore
+        WlrLayershell.namespace:"kami-carousel"
+        WlrLayershell.layer:WlrLayer.Overlay
+        WlrLayershell.keyboardFocus:visible?WlrKeyboardFocus.Exclusive:WlrKeyboardFocus.None
+        implicitHeight:Math.min(screen?screen.height:720,Math.ceil(Math.min(600,(screen?screen.width:1280)*0.36)*0.59)+158)
+        Carousel {
+            id:deck
+            anchors.fill:parent
+            busy:wallApply.running
+            onCommit:(url,key)=>{
+                wallApply.command=["python3",root.base+"/bin/carousel.py","apply",url,key]
+                wallApply.running=true
+            }
+            onDismiss:chooser.visible=false
+            onStudio:{chooser.visible=false;root.action(["studio"])}
+        }
+    }
+    Process {
+        id: sample
+        command: ["python3",root.base+"/bin/metrics.py","metrics"]
+        running: true
+        stdout: StdioCollector { onStreamFinished: { try { root.metrics = JSON.parse(text); root.telemetry = "Live telemetry" } catch(e) { root.telemetry = "Telemetry unavailable" } } }
+    }
+    Process {
+        id: homelab
+        command: ["timeout","15","python3",root.base+"/bin/metrics.py","services"]
+        stdout: StdioCollector { onStreamFinished: { try { root.services = JSON.parse(text) } catch(e) { root.services = [] } } }
+    }
+    Timer { interval: 2000; running: true; repeat: true; onTriggered: { if (!sample.running) sample.running=true; root.clock=Qt.formatDateTime(new Date(),"ddd dd MMM  ·  HH:mm") } }
+    Timer { interval: 60000; running: root.opened; repeat: true; onTriggered: if (!homelab.running) homelab.running=true }
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            id: bar
+            required property var modelData
+            screen: modelData
+            anchors { top: true; left: true; right: true }
+            implicitHeight: 52
+            WlrLayershell.namespace:"kamikaze-bar"
+            color: "transparent"
+            Rail {
+                anchors.fill:parent
+                clock:root.clock
+                opened:root.opened&&root.dashboardScreen===bar.screen
+                onLaunch:root.action(["launcher"])
+                onSwitchTo:n=>root.action(["workspace",String(n)])
+                onMenu:root.toggle(bar.screen)
+            }
+            DropArea {
+                anchors.fill:parent
+                onDropped: drop=>{
+                    let url=drop.hasUrls?String(drop.urls[0]):String(drop.text||"").trim()
+                    if (/^(file:\/\/|https:\/\/)/.test(url)) {
+                        Quickshell.execDetached(["python3",root.base+"/bin/gallery.py",url])
+                        drop.accept(Qt.CopyAction)
+                    }
+                }
+                Rectangle { anchors.fill:parent; visible:parent.containsDrag; color:Theme.accent; radius:18
+                    Text { anchors.centerIn:parent; text:"Drop to save wallpaper"; color:Theme.onAccent }
+                }
+            }
+        }
+    }
+    PanelWindow {
+        id: dashboard
+        screen: root.dashboardScreen || Quickshell.screens[0]
+        visible: root.opened
+        anchors { right: true; top: true }
+        implicitHeight:Math.min(screen?screen.height-72:700,Math.max(260,body.implicitHeight+180))
+        implicitWidth: Math.min(480, screen ? screen.width : 480)
+        WlrLayershell.namespace:"kamikaze-control"
+        exclusiveZone: 0
+        color: "transparent"
+        Rectangle {
+            anchors.fill: parent; anchors.margins: 8; radius: 22; color:Theme.glass; border.color:Theme.border
+            Behavior on color { ColorAnimation { duration:480 } }
+            ColumnLayout {
+                anchors.fill: parent; anchors.margins: 18; spacing: 12
+                SectionStrip {
+                    Layout.fillWidth:true; current:root.tab
+                    onCloseRequested:root.opened=false
+                    onPick: page=>{
+                        root.tab=page
+                        if(page===4 && !pve.running)pve.running=true
+                        if(page===2 && !homelab.running)homelab.running=true
+                    }
+                }
+                Flickable {
+                    id:scroll
+                    Layout.fillHeight:true; Layout.fillWidth:true
+                    contentHeight: body.implicitHeight; clip:true; boundsBehavior:Flickable.StopAtBounds
+                    ColumnLayout {
+                        id:body
+                        width:parent.width; spacing:13
+                        NumberAnimation { id:tabAnimation; target:body; property:"opacity"; from:0.25; to:1; duration:220; easing.type:Easing.OutCubic }
+                        Lab { visible:root.tab===4; Layout.fillWidth:true; info:root.cluster; onManage:guest=>{root.opened=false;guestProc.command=["python3",root.base+"/bin/power.py"].concat(guest);guestProc.running=true}; onRefresh:pve.running=true; onSetup:{root.opened=false;setupPve.running=true} }
+                        MusicCard { visible:root.tab===5; Layout.fillWidth:true; media:root.desktop.media; onCommand:args=>root.control(args) }
+                        RowLayout {
+                            visible:root.tab===3
+                            Pill { label:"Study";onClicked:{root.opened=false;root.action(["study"])} }
+                            Pill { label:"Files";onClicked:{root.opened=false;root.action(["files"])} }
+                            Pill { label:"Capture";onClicked:{root.opened=false;root.action(["screenshot"])} }
+                        }
+                        Text { visible:root.tab===3; color:Theme.fg; text:"CPU "+root.metrics.cpu+"%    RAM "+root.metrics.ram+"%    "+(root.metrics.battery>=0?"BAT "+root.metrics.battery+"%    ":"")+(root.cluster.error?"PVE · "+root.cluster.error.slice(0,12):"PVE · "+root.cluster.running+" up") }
+                        ToggleRow { visible:root.tab===3; Layout.fillWidth:true; title:"Game mode"; detail:"Reduce visual effects"; checked:!!root.desktop.gameMode; onToggle:root.action(["game"]) }
+                        RowLayout {
+                            visible:root.tab===3
+                            Pill { label:"Terminal"; onClicked:root.action(["terminal"]) }
+                            Pill { label:"Edit desktop"; onClicked:{root.opened=false;desk.editing=true} }
+                            Pill { label:"Lock"; onClicked:{root.opened=false;root.action(["lock"])} }
+                        }
+                        Pill { visible:root.tab===8; label:"Browse carousel"; onClicked:root.openWalls(root.dashboardScreen) }
+                        QuickControls {
+                            visible:[1,6,7,8].includes(root.tab); Layout.fillWidth:true; page:root.tab
+                            desktopData:root.desktop; feedback:root.feedback
+                            onCommand:args=>root.control(args)
+                            onChangeTheme:id=>root.changeTheme(id)
+                            onGetWallpaper:id=>root.action(["wallpaper-source",id])
+                        }
+                        ColumnLayout {
+                            visible:root.tab===0; Layout.fillWidth:true; spacing:14
+                            Text { text:"RESOURCES"; color:Theme.muted; font.pixelSize:11; font.letterSpacing:2 }
+                            Meter { Layout.fillWidth:true; name:"Processor"; value:root.metrics.cpu; detail:root.metrics.temperature===null ? "" : root.metrics.temperature+" °C" }
+                            Meter { Layout.fillWidth:true; name:"Memory"; value:root.metrics.ram; detail:root.metrics.ramText; accent:Theme.accent }
+                            Meter { Layout.fillWidth:true; visible:root.metrics.battery>=0; name:"Battery"; value:root.metrics.battery; accent:"#f2ce91" }
+                            Rectangle { Layout.fillWidth:true; height:1; color:Theme.border }
+                            Text { text:"STORAGE"; color:Theme.muted; font.pixelSize:11; font.letterSpacing:2 }
+                            Repeater {
+                                model:root.metrics.disks
+                                Meter { required property var modelData; Layout.fillWidth:true; name:modelData.name; value:modelData.pct; detail:modelData.used+" / "+modelData.total+" GiB"; accent:"#8de0b0" }
+                            }
+                            Text { Layout.fillWidth:true; wrapMode:Text.Wrap; text:root.metrics.kernel; color:Theme.muted; font.pixelSize:12 }
+                            Pill { label:"Open terminal overview"; onClicked:root.action(["fetch"]) }
+                            RowLayout {
+                                Pill { label:"Disks"; onClicked:root.action(["storage"]) }
+                                Pill { label:"Processes"; onClicked:root.action(["monitor"]) }
+                                Pill { label:"NVIDIA"; onClicked:root.action(["gpu"]) }
+                            }
+                        }
+                        ColumnLayout {
+                            visible:root.tab===1; Layout.fillWidth:true; spacing:12
+                            VpnPanel {
+                                id:vpnCard
+                                Layout.fillWidth:true;info:root.vpnData;metrics:root.metrics
+                                onExecute:args=>{
+                                    if(vpnJob.running)return
+                                    vpnCard.notice=""
+                                    if(["client","editor"].includes(args[0])){
+                                        root.opened=false
+                                        Quickshell.execDetached(["python3",root.base+"/bin/vpn.py"].concat(args))
+                                        return
+                                    }
+                                    vpnCard.pending=({"setup":"Editing gateway","connect":"Connecting","disconnect":"Disconnecting"})[args[0]]||"Updating profile"
+                                    vpnJob.command=["python3",root.base+"/bin/vpn.py"].concat(args)
+                                    vpnJob.running=true
+                                }
+                            }
+                        }
+                        ColumnLayout {
+                            visible:root.tab===2; Layout.fillWidth:true; spacing:9
+                            Text { text:"SERVICE REACHABILITY"; color:Theme.muted; font.pixelSize:11; font.letterSpacing:2 }
+                            Repeater {
+                                model:root.services
+                                Rectangle {
+                                    required property var modelData
+                                    Layout.fillWidth:true; height:56; radius:12; color:Theme.surface
+                                    RowLayout {
+                                        anchors.fill:parent; anchors.margins:11
+                                        Rectangle { width:8; height:8; radius:4; color:modelData.status.startsWith("HTTP 2") || modelData.status.startsWith("HTTP 3") ? "#8de0b0" : modelData.status==="Unreachable" ? "#f18e9d" : "#f2ce91" }
+                                        Text { text:modelData.name; color:Theme.fg; font.pixelSize:14; Layout.fillWidth:true; elide:Text.ElideRight }
+                                        Text { text:modelData.status; color:Theme.muted; font.pixelSize:12 }
+                                    }
+                                }
+                            }
+                            Text { text:"Enable your endpoints in services.json. HTTP responses show reachability, not application health."; Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; font.pixelSize:12 }
+                            Pill { label:homelab.running ? "Checking…" : "Refresh"; onClicked:if (!homelab.running) homelab.running=true }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Process {
+        id:vpnJob
+        onExited:(code,status)=>{
+            vpnCard.pending=""
+            vpnCard.notice=code===0?"":"Action failed or cancelled. Check your VPN client."
+            if(!vpnRead.running)vpnRead.running=true
+            vpnRefresh.restart()
+        }
+    }
+    Timer {id:vpnRefresh;interval:1500;onTriggered:if(!vpnRead.running)vpnRead.running=true}
+    property var vpnData:({})
+    Process {
+        id:vpnRead
+        command:["python3",root.base+"/bin/vpn.py","state"]
+        stdout:StdioCollector { onStreamFinished:{try{root.vpnData=JSON.parse(text)}catch(e){root.vpnData={status:"Unavailable"}}} }
+    }
+    Timer { interval:5000; triggeredOnStart:true; running:root.opened&&root.tab===1;repeat:true;onTriggered:if(!vpnRead.running)vpnRead.running=true }
+    property var cluster:({error:"Checking…"})
+    Process {
+        id:pve
+        command:["timeout","10","python3",root.base+"/bin/pve.py"]
+        running:true
+        stdout:StdioCollector { onStreamFinished:{try {root.cluster=JSON.parse(text)} catch(e){root.cluster={error:"Request timed out"}}} }
+    }
+    Timer { interval:30000; repeat:true; running:true; onTriggered:pve.running=true }
+    Process { id:guestProc; onExited:pve.running=true }
+    Process { id:setupPve; command:["python3",root.base+"/bin/pve.py","setup"]; onExited:pve.running=true }
+    Variants {
+        model:Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen:modelData
+            anchors { top:true; bottom:true; left:true; right:true }
+            exclusionMode:ExclusionMode.Ignore
+            WlrLayershell.layer:WlrLayer.Background
+            WlrLayershell.namespace:"kami-wall"
+            mask:Region {}
+            color:Theme.bg
+            Sweep {
+                anchors.fill:parent
+                wanted:Theme.palette.path ? "file://"+encodeURI(Theme.palette.path) : ""
+                tint:Theme.accent
+            }
+        }
+    }
+    Desktop { id:desk }
+}
