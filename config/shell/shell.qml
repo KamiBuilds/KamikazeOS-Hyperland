@@ -383,7 +383,7 @@ Scope {
                             busy:powerJob.running
                             feedback:root.powerMessage
                             onManage:guest=>{
-                                if(guest.length===6 && ["start","shutdown","reboot"].includes(guest[5])){
+                                if(guest.length===6 && ["start","shutdown","reboot","stop","reset"].includes(guest[5])){
                                     if(powerJob.running)return
                                     root.powerMessage=""
                                     powerJob.command=["python3","-B",root.base+"/bin/power.py","--dashboard"].concat(guest)
@@ -397,8 +397,6 @@ Scope {
                                     sshLauncher.running=true
                                     return
                                 }
-                                const cmd=[root.base+"/bin/kami-kitty","lab","power"].concat(guest)
-                                if(!guestProc.running){guestProc.command=cmd;guestProc.running=true}
                             }
                             onRefresh:pve.running=true
                             onSetup:{root.opened=false;setupPve.running=true}
@@ -542,7 +540,6 @@ Scope {
         stdout:StdioCollector { onStreamFinished:root.powerMessage=text.trim() || "Check Proxmox Tasks before retrying." }
         onExited:{ if(!pve.running)pve.running=true; powerRefresh.restart() }
     }
-    Process { id:guestProc; onExited:pve.running=true }
     Process { id:setupPve; command:[root.base+"/bin/kami-kitty","lab","pve","setup"]; onExited:pve.running=true }
     Variants {
         model:Quickshell.screens

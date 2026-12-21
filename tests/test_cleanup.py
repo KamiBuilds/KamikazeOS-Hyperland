@@ -9,11 +9,10 @@ import pve,power
 
 class Cleanup(unittest.TestCase):
     def test_close_without_writing(self):
-        for callback in (pve.setup,power.main):
-            with patch.object(pve,'read',return_value={}), patch.object(pve,'check',return_value={'error':'','guests':[]}), patch.object(sys,'argv',['power.py','choose']), patch('builtins.input',side_effect=KeyboardInterrupt), patch.object(power,'store') as store, patch('prompt_ui.write') as write, patch('builtins.print'):
+        for callback in (pve.setup,power.ssh_prompt):
+            with patch.object(pve,'read',return_value={}), patch.object(pve,'check',return_value={'error':'','guests':[]}), patch('builtins.input',side_effect=KeyboardInterrupt), patch('prompt_ui.write') as write, patch('builtins.print'):
                 import prompt_ui
                 self.assertEqual(prompt_ui.run(callback),0)
-                store.assert_not_called()
                 write.assert_not_called()
 
     def test_clean_desktop(self):

@@ -10,7 +10,7 @@ class Update(unittest.TestCase):
     for kind in ('lxc','qemu'):
         for status in ('stopped','running','unknown'):
             g=dict(kind=kind,vmid=105,node='test',name='example',status=status)
-            with patch.object(pve,'read',return_value=c),patch.object(power,'allowed',return_value=[power.key(g)]),patch.object(pve,'fetch',return_value={'guests':[g]}) as fetch,patch.object(power.http.client,'HTTPSConnection') as conn:
+            with patch.object(pve,'read',return_value=c),patch.object(pve,'fetch',return_value={'guests':[g]}) as fetch,patch.object(power.http.client,'HTTPSConnection') as conn:
                 for a in ('start','shutdown','stop','reboot','reset','destroy'):
                     if (status=='stopped' and a=='start') or (status=='running' and (a in ['shutdown','stop','reboot'] or (kind=='qemu' and a=='reset'))):
                         power.send(c,g,a)

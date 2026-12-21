@@ -53,6 +53,6 @@ class QuickTerminal(unittest.TestCase):
 
     def test_power_cancel(self):
         guest=dict(kind='lxc',name='example',vmid=109,node='lab',status='running')
-        with patch.object(pve,'read',return_value={}),patch.object(pve,'check',return_value=dict(error='',guests=[guest])),patch.object(sys,'argv',['power.py','109','lxc','example','lab','running','stop']),patch('builtins.input',return_value=''),patch('builtins.print'),patch.object(power,'allowed',return_value=[power.key(guest)]),patch.object(power,'send') as send:
+        with patch.object(pve,'read',return_value={}),patch.object(pve,'check',return_value=dict(error='',guests=[guest])),patch.object(sys,'argv',['power.py','109','lxc','example','lab','running','stop']),patch('builtins.input',return_value=''),patch('builtins.print'),patch.object(power,'send') as send:
             power.main()
             send.assert_not_called()

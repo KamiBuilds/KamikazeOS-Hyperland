@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json,re,sys,ssl,http.client,os,tempfile
+import json,re,sys,ssl,http.client,os
 import pve,subprocess
 TARGETS=pve.FILE.with_name('ssh.json')
 def target_id(g):return json.dumps(key(g))
@@ -21,17 +21,10 @@ def actions(g):
     if g['status']!='running':return []
     return ['shutdown','reboot','stop']+(['reset'] if g['kind']=='qemu' else [])
 
-ALLOW=pve.FILE.with_name('guests.json')
 def key(g):return [g['kind'],str(g['vmid']),g['name']]
-def allowed():
-    try:return json.loads(ALLOW.read_text())
-    except (ValueError,OSError):return []
-def store(keys):
-    with tempfile.NamedTemporaryFile(mode='w',dir=ALLOW.parent,delete=False) as f:json.dump(keys,f)
-    os.replace(f.name,ALLOW)
 def send(c,g,action):
     if c!=pve.read():raise ValueError()
-    if key(g) not in allowed() or g['kind'] not in ('qemu','lxc') or action not in actions(g):raise ValueError()
+    if g['kind'] not in ('qemu','lxc') or action not in actions(g):raise ValueError()
     if g['node'] in ('.','..') or not re.fullmatch('[a-zA-Z0-9._-]+',g['node']) or not str(g['vmid']).isdigit():raise ValueError()
     fresh=pve.fetch(c)
     if not any(key(x)==key(g) and x['node']==g['node'] and action in actions(x) for x in fresh.get('guests',[])):raise ValueError()
@@ -89,6 +82,33 @@ def ssh_prompt(g=None):
     status=subprocess.call(ssh_command(host))
     if status:raise ValueError('SSH exited with status '+str(status)+'. Check the message above.')
 
+def guest_login(vmid):
+    """Resolve the current guest, then let OpenSSH handle authentication."""
+    import prompt_ui as ui
+    import ssh_hosts
+    c=pve.read()
+    if 'error' in c:raise ValueError('Connect Proxmox in Setup first.')
+    result=pve.check(c)
+    guest=next((x for x in result.get('guests',[]) if str(x['vmid'])==vmid),None)
+    if not guest:raise ValueError(result.get('error') or 'Unknown guest ID.')
+    if guest['status']!='running':raise ValueError('Start this guest before connecting.')
+    saved=targets().get(target_id(guest),'')
+    user,_,address=saved.rpartition('@')
+    print('  '+ui.clean(guest['name'])+' · '+guest['kind'].upper()+' '+vmid)
+    username=ui.ask('Username',user)
+    if not re.fullmatch('[a-zA-Z0-9_][a-zA-Z0-9_.-]*',username):
+        raise ValueError('Enter the login name inside this guest.')
+    if not address:
+        ips,_=ssh_hosts.discover(c,guest)
+        if len(ips)==1:
+            address=ips[0]
+        else:
+            if ips:print('  Guest addresses: '+', '.join(ips))
+            address=ui.ask('Guest host or IP[:port]')
+    if c!=pve.read():raise ValueError('Settings changed. Select the guest again.')
+    return username+'@'+address
+
+
 def ssh_menu():
     import prompt_ui as ui
     import ssh_hosts
@@ -106,33 +126,18 @@ def ssh_menu():
     print('  Ctrl+C    clear prompt      /quit      close Kitty')
     while True:
         try:
-            value=ui.ask('SSH')
+            value=ui.ask('Guest ID')
             if not value:continue
             if value in ('/quit','exit','quit'):return
             if value=='/import':
                 print(main(['sync']))
                 continue
             edit=re.fullmatch(r'/edit ([0-9]+)',value)
-            if edit:value=edit[1]
+            if edit:
+                print(main(['sync',edit[1]]))
+                continue
             if not valid(value):raise ValueError('Use a guest number, name or user@host[:port].')
-            host=ssh_hosts.resolve(value,targets())
-            if edit or (value.isdigit() and host==value):
-                # Never pass an unknown numeric ID to OpenSSH as an IPv4 address.
-                c=pve.read()
-                if 'error' in c:raise ValueError('Connect Proxmox in Setup first.')
-                result=pve.check(c)
-                guest=next((x for x in result.get('guests',[]) if str(x['vmid'])==value),None)
-                if not guest:raise ValueError(result.get('error') or 'Unknown guest ID.')
-                if edit:
-                    print(ssh_hosts.sync(c,[guest]))
-                    continue
-                print('  No saved address for '+ui.clean(guest['name'])+'. Review the target first.')
-                print(ssh_hosts.sync(c,[guest]))
-                host=ssh_hosts.resolve(value,targets())
-                if host==value:continue
-                if guest['status']!='running':
-                    print('  Guest is stopped. Start it from the dashboard.')
-                    continue
+            host=guest_login(value) if value.isdigit() else ssh_hosts.resolve(value,targets())
             if host.split('@')[-1].split(':')[0].isdigit():
                 raise ValueError('Enter a saved guest ID or a complete address.')
             command=ssh_command(host)
@@ -158,10 +163,10 @@ def dashboard_power(args):
     vmid,kind,name,node,status,action=args
     g=dict(vmid=vmid,kind=kind,name=name,node=node,status=status)
     c=pve.read()
-    if 'error' in c or action not in ('start','shutdown','reboot'):
+    if 'error' in c or action not in actions(g):
         raise ValueError('Check Proxmox setup and guest state.')
     try:code=send(c,g,action)
-    except ValueError:raise ValueError('Guest or permissions changed. Refresh and check Manage power.') from None
+    except ValueError:raise ValueError('Guest or status changed. Refresh before retrying.') from None
     except (OSError,http.client.HTTPException):
         raise ValueError('No response. Check Proxmox Tasks before retrying.') from None
     if code==403:raise ValueError('Permission denied. Check VM.PowerMgmt for the user and token.')
@@ -176,7 +181,7 @@ def main(args=None):
     if len(args)==6 and args[-1]=='ssh':
         if not args[0].isdigit() or args[1] not in ('lxc','qemu'):raise ValueError('Invalid guest.')
         return ssh_prompt(dict(zip(('vmid','kind','name','node','status'),args[:5])))
-    ui.header('PROXMOX   /   '+('POWER ACCESS' if args==['choose'] else 'GUEST'))
+    ui.header('PROXMOX   /   GUEST')
     c=pve.read()
     if 'error' in c:raise ValueError('Connect through Proxmox Setup first.')
     result=pve.check(c)
@@ -185,21 +190,6 @@ def main(args=None):
         return ssh_hosts.sync(c,result['guests'],args[1:])
     if result['error']:raise ValueError(result['error'])
     guests=result['guests']
-    if args==['choose']:
-        selected=allowed()
-        print('  Power controls    ·    ✓ enabled\n')
-        for g in guests:
-            print('  '+('✓' if key(g) in selected else ' ')+ '  '+ui.clean('{vmid}   {kind}   {name}   /   {node}'.format(**g)))
-        print('\n  Enter the complete list of IDs, e.g. 101 103 105.')
-        print('  Use none to clear. Press Enter to leave unchanged.')
-        raw=ui.ask('Guest IDs')
-        if not raw:return
-        ids=set(raw.replace(',',' ').split()) if raw!='none' else set()
-        if (not ids and raw!='none') or ids-{str(x['vmid']) for x in guests}:
-            raise ValueError('Unknown guest ID. Nothing saved.')
-        if c!=pve.read():raise ValueError('Settings changed.')
-        store([key(g) for g in guests if str(g['vmid']) in ids])
-        return 'Power access saved'
     if len(args) not in (1,6):raise ValueError('Choose a guest in the dashboard.')
     g=next((x for x in guests if str(x['vmid'])==args[0]),None)
     if not g or (len(args)==6 and args[1:5]!=[g['kind'],g['name'],g['node'],g['status']]):
@@ -207,8 +197,8 @@ def main(args=None):
     print('  '+ui.clean('{kind}  {vmid}  ·  {name}  /  {node}  ·  {status}'.format(**g))+'\n')
     op=args[5] if len(args)==6 else 'ssh'
     if op=='ssh':return ssh_prompt(g)
-    if key(g) not in allowed() or op not in actions(g):
-        raise ValueError('Action unavailable. Check guest state and Manage power.')
+    if op not in actions(g):
+        raise ValueError('Action unavailable. Check guest state.')
     warnings={'start':'Start this guest','shutdown':'Request a graceful shutdown',
               'reboot':'Restart this guest and interrupt its services',
               'stop':'Force stop immediately. Unsaved data can be lost',

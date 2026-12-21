@@ -16,15 +16,13 @@ The secret is saved in plaintext in an owner-only file ~/.config/kamikaze-pve/ac
 1. Open Datacenter → Permissions → Roles → Create. Name the role `KamiPower` and select only `VM.PowerMgmt`.
 2. Under Permissions → Add → User Permission choose the path for one approved guest, for example `/vms/101`. Assign `KamiPower` to the dedicated user. Retain the audit grants.
 3. Add an API Token Permission for the same path and role to the privilege-separated token. Repeat for each intended VM or LXC. Verify effective permissions for both identities.
-4. Save the connection locally using Setup, then choose Manage power. Local buttons show your selection. Proxmox verifies permissions on every request.
+4. Save the connection in Setup. Expand a guest to see its available actions. Proxmox enforces permissions on each request. The old local list is ignored in Hyprland.
 
-In Dropdown → Proxmox → Manage power, select only the VM and container IDs that should have power controls. Changing server URL or token ID clears the selection. Rotating only the secret keeps it. Expand a selected guest to see available actions. Stopped guests offer Start. Running guests offer Restart, Shut down and Force stop. QEMU VMs also offer Hard reset. Use Restart for LXC. Force stop can lose data. Confirm Start, Restart or Shut down directly in the dropdown. More opens the force actions with a separate typed confirmation. Reboot interrupts services. Hard reset can lose unsaved writes. An accepted task still needs to finish. Check Proxmox Tasks if uncertain.
-
-Monitoring alone needs only audit privileges. For actions, create a custom Proxmox role containing VM.PowerMgmt and grant it to the dedicated user and privilege-separated token on each chosen /vms/ID path only. Avoid granting it at /. This permission allows other power actions outside this UI too. The server ACL is the security boundary. The local selection adds a check on guest type, ID and name. The client rechecks guest identity and state before sending a POST request. No real guest was changed during development.
+Stopped guests offer Start. Running guests offer Restart, Shut down and Force stop. QEMU VMs also offer Hard reset. Prefer graceful shutdown. Force stop and reset can lose unsaved work. Review the guest ID and name before confirming in the dropdown. The client rechecks guest identity and state before sending the request. An accepted task still needs to finish. Check Proxmox Tasks if uncertain.
 
 ## SSH in Kitty
 
-**SSH** at the top opens one wallpaper-themed Kitty prompt. Type a saved VMID or name, an OpenSSH alias or `user@host[:port]`. Entering an unknown ID requests a Proxmox lookup and lets you review the address before connecting. Use `/import` for batch setup or `/edit 101` to change a saved destination. Changing server URL or token ID clears the saved targets.
+**SSH** at the top opens one wallpaper-themed Kitty prompt. Enter a guest ID, then its SSH username. The launcher checks the running guest in Proxmox, uses its saved address or looks up its IPv4 address. If there are multiple addresses or none, enter a trusted host or alias with an optional port. Verify the host fingerprint before accepting it. OpenSSH prompts for a password when required. An accepted key can skip that prompt. You can also enter a saved name, OpenSSH alias or `user@host[:port]` directly. Use `/import` for batch setup or `/edit 101` to change a saved destination. Changing server URL or token ID clears the saved targets.
 
 Ctrl+C clears local input. Once logged in, the remote terminal handles Ctrl+C as usual. After logout or a failed connection, select another guest. Use `/quit` or Ctrl+D at the local prompt to close. The launcher reads the current wallpaper palette on startup.
 
@@ -51,7 +49,7 @@ ssh gitea-lab
 
 If password login is disabled, install the public key through the guest console instead. The SSH service must be active in the guest. The example uses its own network address, independent of the Proxmox host.
 
-Only the destination is stored in ~/.config/kamikaze-pve/ssh.json. No SSH password is saved. SSH is independent of the Manage power selection. For SSH alone, keep the Proxmox account read-only. Actions still require server permission. Never forward port 8006 or SSH just to use the panel.
+Only the destination is stored in ~/.config/kamikaze-pve/ssh.json. No SSH password is saved. SSH works independently of power permissions. For SSH alone, keep the Proxmox account read-only. Actions still require server permission. Never forward port 8006 or SSH just to use the panel.
 
 ## Network panel
 

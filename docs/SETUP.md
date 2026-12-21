@@ -119,13 +119,13 @@ Kitty tests the connection and saves it only after verification. Ctrl+C cancels.
 python3 ~/.config/kamikazeos/bin/pve.py
 ```
 
-In **Manage power**, enter the complete list of approved guest IDs separated by spaces. Enter alone keeps the existing selection. Type the displayed action name to confirm a power request. Expand a guest to use its controls. Prefer Shut down or Restart. Force stop and VM hard reset can lose unsaved work. The bar refreshes every 30 seconds. Verify task completion in Proxmox. Local selection alone cannot grant permissions.
+Expand any guest. Confirm the guest name and ID in the dropdown. Prefer Shut down or Restart. Force stop and VM hard reset can lose unsaved work. The bar refreshes every 30 seconds. Verify task completion in Proxmox. Your server permissions determine which commands are accepted.
 
 If you see HTTP 401, check the token ID, value and expiry. For missing guests or 403, check grants on both identities and the exact VM ID. For TLS errors, check the certificate hostname and CA. Never disable verification. Keep the API private.
 
 ## 3. SSH into a guest
 
-The guest needs a reachable SSH server and an account. Expand a running guest → SSH and enter your actual `user@guest-hostname` or SSH alias. Press Enter to reuse it next time, or type `-` to forget it. Check the host key fingerprint against the guest console before accepting it. Use the guest address, not the Proxmox address. The API token is never an SSH password. See [SSH key setup](CONNECTIONS.md#ssh-in-kitty).
+The guest needs a reachable SSH server and an account. Choose **SSH** at the top, type the guest ID, then its username. OpenSSH prompts for a password if needed. If discovery fails, enter the guest address or SSH alias. Check the host key fingerprint against the guest console before accepting it. Use the guest address, not the Proxmox address. The API token is never an SSH password. See [SSH key setup](CONNECTIONS.md#ssh-in-kitty).
 
 ## References
 

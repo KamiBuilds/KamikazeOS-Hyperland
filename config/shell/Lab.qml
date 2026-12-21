@@ -17,11 +17,6 @@ ColumnLayout {
         Pill { label:"Refresh"; onClicked:lab.refresh() }
     }
     Text { Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; text:lab.info.error==="Setup"?"Connect a Proxmox API token for monitoring and optional guest power controls. SSH uses your own guest login.":lab.info.error||("Updated "+lab.info.time+"   ·   "+lab.info.running+" guests running") }
-    RowLayout {
-        visible:!lab.info.error || (lab.info.guests||[]).length>0
-        Pill { label:"Manage power"; available:!lab.busy; onClicked:lab.manage(["choose"]) }
-        Text { Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; text:"Choose allowed guest IDs once." }
-    }
     Text { visible:lab.busy || lab.feedback.length>0; Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.accent; textFormat:Text.PlainText; text:lab.busy?"Sending request…":lab.feedback }
     signal manage(var guest)
     Repeater {
@@ -44,15 +39,14 @@ ColumnLayout {
             required property var modelData
             id:card
             property bool open:lab.expanded===String(modelData.vmid)
-            property bool powerEnabled:!!modelData.powerEnabled
             property bool up:modelData.status==="running"
             property string pending:""
-            property bool advanced:false
-            readonly property string verb:pending==="start"?"Start":pending==="shutdown"?"Shut down":"Restart"
-            onOpenChanged:{ pending=""; advanced=false }
+            readonly property bool forced:pending==="stop" || pending==="reset"
+            readonly property string verb:({"start":"Start","shutdown":"Shut down","reboot":"Restart","stop":"Force stop","reset":"Hard reset"})[pending] || ""
+            onOpenChanged:pending=""
             onVisibleChanged:if(!visible)pending=""
             function confirmAction() {
-                if (!pending || lab.busy || !powerEnabled) return
+                if (!pending || lab.busy) return
                 const op=pending
                 pending=""
                 lab.manage([String(modelData.vmid),modelData.kind,modelData.name,modelData.node,modelData.status,op])
@@ -65,22 +59,13 @@ ColumnLayout {
             Text { anchors.right:parent.right; anchors.rightMargin:16; y:14; text:"⌄"; rotation:card.open?180:0; color:Theme.accent; font.pixelSize:19 }
             Flow {
                 id:buttons; x:12; y:58; width:parent.width-24; spacing:6; visible:card.open
-                Pill { visible:!card.powerEnabled; label:"Enable power in Manage power"; available:!lab.busy; onClicked:lab.manage(["choose"]) }
-                Pill { visible:card.powerEnabled && !card.pending && card.modelData.status==="stopped"; label:"Start"; selected:true; available:!lab.busy; onClicked:card.pending="start" }
-                Pill { visible:card.powerEnabled && !card.pending && card.up; label:"Restart"; selected:true; available:!lab.busy; onClicked:card.pending="reboot" }
-                Pill { visible:card.powerEnabled && !card.pending && card.up; label:"Shut down"; available:!lab.busy; onClicked:card.pending="shutdown" }
-                Pill { visible:card.powerEnabled && !card.pending && card.up; label:"More"; available:!lab.busy; onClicked:card.advanced=!card.advanced }
-                Repeater {
-                    model:card.advanced && card.open && card.up && card.powerEnabled && !card.pending ? (card.modelData.kind==="qemu"?["stop","reset"]:["stop"]) : []
-                    Pill {
-                        required property string modelData
-                        label:modelData==="stop"?"Force stop…":"Hard reset…"
-                        available:!lab.busy
-                        onClicked:lab.manage([String(card.modelData.vmid),card.modelData.kind,card.modelData.name,card.modelData.node,card.modelData.status,modelData])
-                    }
-                }
-                Text { visible:card.powerEnabled && !card.up && card.modelData.status!=="stopped"; color:Theme.muted; text:"Waiting for guest status" }
-                Text { visible:!!card.pending; width:buttons.width; wrapMode:Text.Wrap; color:Theme.fg; textFormat:Text.PlainText; text:card.verb+" "+card.modelData.vmid+" · "+card.modelData.name+"?"+(card.up?" Services will be interrupted.":"") }
+                Pill { visible:!card.pending && card.modelData.status==="stopped"; label:"Start"; selected:true; available:!lab.busy; onClicked:card.pending="start" }
+                Pill { visible:!card.pending && card.up; label:"Restart"; selected:true; available:!lab.busy; onClicked:card.pending="reboot" }
+                Pill { visible:!card.pending && card.up; label:"Shut down"; available:!lab.busy; onClicked:card.pending="shutdown" }
+                Pill { visible:!card.pending && card.up; label:"Force stop"; available:!lab.busy; onClicked:card.pending="stop" }
+                Pill { visible:!card.pending && card.up && card.modelData.kind==="qemu"; label:"Hard reset"; available:!lab.busy; onClicked:card.pending="reset" }
+                Text { visible:!card.up && card.modelData.status!=="stopped"; color:Theme.muted; text:"Waiting for guest status" }
+                Text { visible:!!card.pending; width:buttons.width; wrapMode:Text.Wrap; color:Theme.fg; textFormat:Text.PlainText; text:card.verb+" "+card.modelData.vmid+" · "+card.modelData.name+"?"+(card.forced?" Immediate power loss can destroy unsaved work.":card.up?" Services will be interrupted.":"") }
                 Pill { visible:!!card.pending; label:"Cancel"; onClicked:card.pending="" }
                 Pill { visible:!!card.pending; label:"Confirm "+card.verb.toLowerCase(); selected:true; available:!lab.busy; onClicked:card.confirmAction() }
             }

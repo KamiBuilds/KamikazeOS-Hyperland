@@ -30,14 +30,14 @@ class DesktopFeatures(unittest.TestCase):
         with patch.object(theme,'BASE',Path('/tmp/kamikaze-plasma')),patch.object(capture.subprocess,'run',side_effect=fake):
             self.assertEqual(capture.capture('window').size,(41,21))
 
-    def test_selected(self):
-        guest=dict(kind='lxc',vmid=101,name='test',status='running',node='lab')
-        with tempfile.TemporaryDirectory() as d,patch.object(pve,'FILE',Path(d)/'access.json'),patch.object(pve,'check',return_value={'guests':[guest]}):
-            self.assertFalse(pve.dashboard({})['guests'][0]['powerEnabled'])
-            (Path(d)/'guests.json').write_text(json.dumps([power.key(guest)]))
-            self.assertTrue(pve.dashboard({})['guests'][0]['powerEnabled'])
-            guest['name']='new'
-            self.assertFalse(pve.dashboard({})['guests'][0]['powerEnabled'])
+    def test_power_cards(self):
+        panel=(ROOT/'config/shell/Lab.qml').read_text()
+        self.assertNotIn('powerEnabled',panel)
+        self.assertNotIn('Manage power',panel)
+        self.assertEqual(panel.count('label:"SSH"'),1)
+        self.assertNotIn('SSH',panel.split('model:lab.info.guests')[1])
+        for op in ('start','shutdown','reboot','stop','reset'):
+            self.assertIn('card.pending="'+op+'"',panel)
 
     def test_weather(self):
         self.assertEqual([weather.conditions(c) for c in (0,3,45,63,71,95)],['Clear','Overcast','Fog','Rain','Snow','Thunderstorms'])
