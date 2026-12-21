@@ -20,8 +20,8 @@ case ${1:-enable} in
     if [[ -f $base/background ]]; then echo "Background playback selected"; else echo "Desktop playback selected"; fi
     systemctl --user status "$unit" --no-pager -n 0
     exit ;;
-  enable|login) ;;
-  *) echo 'Usage: bash cassette.sh [enable|login|status|disable]'; exit 2 ;;
+  enable|login|source) ;;
+  *) echo 'Usage: bash cassette.sh [enable|login|status|disable|source]'; exit 2 ;;
 esac
 [[ $cfg =~ ^/[a-zA-Z0-9._/-]+$ ]] || { echo 'Unsupported config path'; exit 1; }
 mkdir -p "$base" "$cfg/systemd/user" "$base/auth"
@@ -31,11 +31,17 @@ if [[ -f $service ]] && ! grep -Fxq '# Managed by KamikazeOS cassette.sh' "$serv
     exit 1
 fi
 if [[ ! -x $binary ]]; then
-    sudo dnf install cargo rust gcc gcc-c++ make pkgconf-pkg-config dbus-devel pulseaudio-libs-devel openssl-devel playerctl
-    # Limit parallel compilation on laptops. Only the build dependencies need sudo.
-    cargo install --locked --root "$base/player" --jobs 3 \
-        --git https://github.com/Spotifyd/spotifyd.git --tag v0.4.2 \
-        --no-default-features --features pulseaudio_backend,dbus_mpris spotifyd
+    if [[ ${1:-} == source ]]; then
+        sudo dnf install cargo rust gcc gcc-c++ make pkgconf-pkg-config dbus-devel pulseaudio-libs-devel openssl-devel alsa-lib-devel playerctl
+        echo "Saving build output to $base/build.log"
+        cargo install --locked --root "$base/player" --jobs 3 \
+            --git https://github.com/Spotifyd/spotifyd.git --tag v0.4.2 \
+            --no-default-features --features pulseaudio_backend,dbus_mpris spotifyd 2>&1 | tee "$base/build.log"
+    else
+        sudo dnf install alsa-lib pulseaudio-libs dbus-libs openssl-libs playerctl
+        echo "Downloading and verifying the official Spotifyd v0.4.2 desktop build…"
+        python3 -B bin/spotifyd_release.py "$binary"
+    fi
 fi
 cat > "$config" <<CONFIG
 [global]

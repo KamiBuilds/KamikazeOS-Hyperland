@@ -103,7 +103,7 @@ For playback elsewhere with the laptop client closed, select **Connect**, pick a
 
 ### Background playback and saved playlists
 
-Run `bash cassette.sh enable` once from this checkout as your normal Fedora user. This installs build dependencies with DNF, compiles [Spotifyd 0.4.2](https://github.com/Spotifyd/spotifyd/tree/v0.4.2) with Cargo and starts a shared per-user systemd service. Allow time for the first build. Spotifyd is an unofficial player requiring Premium. Its PulseAudio backend works with Fedora's PipeWire Pulse service. LAN discovery is disabled.
+Run `bash cassette.sh enable` once from this checkout as your normal Fedora user. This installs Fedora runtime dependencies and downloads the official [Spotifyd 0.4.2](https://github.com/Spotifyd/spotifyd/releases/tag/v0.4.2) Linux default build. It checks the SHA-256 digest from GitHub and runs a version check before installing the executable and starting the shared user service. No Rust build is needed. If you prefer compiling, use `bash cassette.sh source` on a fresh install. Build output goes to `~/.config/kamikaze-spotify/build.log`. Spotifyd is an unofficial player requiring Premium. Its PulseAudio backend works with Fedora's PipeWire Pulse service. LAN discovery is disabled.
 
 1. Open the Spotifyd sign-in URL in your browser and approve playback. Use the same Spotify account for the cassette. Spotifyd keeps its own credentials under `~/.config/kamikaze-spotify/auth`.
 2. Approve access to private and collaborative playlists in the browser if asked. Existing cassette users can reuse their saved client ID. For a first connection see the Web API setup below. Repeat just this step with `python3 bin/spotify.py authorize-playlists`.
