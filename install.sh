@@ -50,9 +50,9 @@ if [[ "$mode" == --install ]]; then
   read -r -p "Enable COPR and proceed? [y/N] " answer
   [[ "$answer" == y || "$answer" == Y ]] || exit 0
   sudo dnf copr enable ashbuk/Hyprland-Fedora
-  sudo dnf install hyprland hyprlock hyprshutdown quickshell kitty zsh python3 dolphin fuzzel swaybg mako grim slurp wl-clipboard brightnessctl btop duf fastfetch playerctl pulseaudio-utils bluez python3-gobject-base python3-pillow python3-tkinter python3-pyqt6 fontconfig nm-connection-editor openssh-clients qt6-qtdeclarative
+  sudo dnf install hyprland hyprlock hyprshutdown quickshell kitty zsh python3 dolphin rofi fuzzel swaybg mako grim slurp wl-clipboard brightnessctl btop duf fastfetch playerctl pulseaudio-utils bluez python3-gobject-base python3-pillow python3-tkinter python3-pyqt6 fontconfig nm-connection-editor openssh-clients qt6-qtdeclarative
 fi
-for cmd in Hyprland quickshell kitty zsh python3 fuzzel swaybg mako grim slurp hyprlock hyprshutdown hyprctl playerctl pactl nmcli bluetoothctl ssh; do
+for cmd in Hyprland quickshell kitty zsh python3 rofi fuzzel swaybg mako grim slurp hyprlock hyprshutdown hyprctl playerctl pactl nmcli bluetoothctl ssh; do
   command -v "$cmd" >/dev/null || { echo "Missing dependency: $cmd"; exit 1; }
 done
 ver="$(rpm -q --qf '%{VERSION}' hyprland)"

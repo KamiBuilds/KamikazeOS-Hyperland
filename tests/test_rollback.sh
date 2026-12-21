@@ -7,7 +7,7 @@ cp -a "$src" "$t/project"
 mkdir -p "$t/home/.config/hypr" "$t/fake"
 printf 'ID=fedora\nVERSION_ID=45\n' > "$t/os-release"
 sed -i "s|/etc/os-release|$t/os-release|g" "$t/project/install.sh"
-for cmd in dnf Hyprland quickshell kitty zsh fuzzel swaybg mako grim slurp hyprlock hyprshutdown hyprctl playerctl pactl nmcli bluetoothctl ssh; do
+for cmd in dnf Hyprland quickshell kitty zsh rofi fuzzel swaybg mako grim slurp hyprlock hyprshutdown hyprctl playerctl pactl nmcli bluetoothctl ssh; do
   printf '#!/bin/sh\nexit 0\n' > "$t/fake/$cmd"
 done
 printf '#!/bin/sh\nprintf 0.55.4\n' > "$t/fake/rpm"

@@ -8,7 +8,13 @@ case "${1:-}" in
  dashboard) exec quickshell -p "$base/shell/shell.qml" ipc call dashboard toggle ;;
  walls) quickshell -p "$base/shell/shell.qml" ipc call dashboard walls || exec python3 "$base/bin/gallery.py" ;;
  studio) exec python3 "$base/bin/gallery.py" ;;
- launcher) exec fuzzel --config "$base/fuzzel.ini" ;;
+ launcher)
+   if command -v rofi >/dev/null; then
+     accent=$(awk '/^cursor #[0-9a-fA-F]{6}$/ {print $2; exit}' "$base/kitty/kitty.conf")
+     rofi -show drun -show-icons -theme "$base/rofi.rasi" -theme-str "* { accent: ${accent:-#94cbb9}; }" && exit 0
+     [[ $? == 1 ]] && exit 0
+   fi
+   exec fuzzel --config "$base/fuzzel.ini" ;;
  files) exec python3 "$base/bin/find-files.py" ;;
  study) exec "$base/bin/study" ;;
  screenshot|screen)

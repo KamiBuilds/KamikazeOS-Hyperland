@@ -4,7 +4,7 @@ base=$(cd "$(dirname "$0")/.." && pwd)
 export KAMI_ROOT="$base" KAMI_MODE="${1:-terminal}"
 export FONTCONFIG_FILE="$base/kitty/fonts.conf"
 case "$KAMI_MODE" in
- terminal|fetch|storage|gpu) exec kitty --config "$base/kitty/kitty.conf" env -u FONTCONFIG_FILE ZDOTDIR="$base/kitty" zsh -i ;;
+ terminal|fetch|storage|gpu) exec kitty --class kami-terminal --config "$base/kitty/kitty.conf" env -u FONTCONFIG_FILE ZDOTDIR="$base/kitty" zsh -i ;;
  lab)
    shift
    case "${1:-}" in

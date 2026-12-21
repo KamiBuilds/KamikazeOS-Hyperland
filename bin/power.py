@@ -7,10 +7,15 @@ def targets():
     try:return json.loads(TARGETS.read_text())
     except (ValueError,OSError):return {}
 def valid(host):
+    host,sep,port=host.partition(':')
+    if sep and (not re.fullmatch('[1-9][0-9]{0,4}',port) or int(port)>65535):return False
     return bool(re.fullmatch(r'(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9_.-]{0,252}',host))
 def ssh_command(host):
     if not valid(host):raise ValueError()
-    return ['ssh','-o','StrictHostKeyChecking=ask','--',host]
+    host,sep,port=host.partition(':')
+    identity=os.path.expanduser('~/.ssh/kami_lxc')
+    opts=['-o','IdentitiesOnly=yes','-i',identity] if host.startswith('kamiops@') and os.path.isfile(identity) else []
+    return ['ssh','-o','StrictHostKeyChecking=ask']+opts+(['-p',port] if sep else [])+['--',host]
 def actions(g):
     if g['status']=='stopped':return ['start']
     if g['status']!='running':return []
@@ -45,8 +50,9 @@ def ssh_prompt(g=None):
         raise ValueError('Kitty did not allocate a terminal.')
     if g:
         print('  '+ui.clean('{kind}  {vmid}  ·  {name}  /  {node}'.format(**g))+'\n')
-    print('  Enter an SSH alias, hostname, IP or user@host.')
+    print('  Enter an SSH alias, hostname, IP or user@host[:port].')
     print('  Ctrl+C cancels.'+('  Enter reuses a saved address.  - forgets it.' if g else '')+'\n')
+    if not g:print('  Saved Proxmox names and IDs work here too.\n')
     # No cluster request or power permission is needed to start OpenSSH.
     c=pve.read() if g else {}
     remember=g is not None and 'error' not in c
@@ -67,12 +73,16 @@ def ssh_prompt(g=None):
             ui.write(TARGETS,data)
             return 'SSH target removed'
         if valid(host):break
-        print('  Use an alias or user@host. Configure the port in ~/.ssh/config.')
+        print('  Use an alias or user@host[:port].')
     if remember:
         if c!=pve.read():raise ValueError('Settings changed.')
         data=targets()
         data[ident]=host
         ui.write(TARGETS,data)
+    if not g:
+        import ssh_hosts
+        host=ssh_hosts.resolve(host,targets())
+        if not valid(host):raise ValueError('Invalid saved SSH destination.')
     if g and g['status']!='running':
         return 'Target saved. Start the guest to connect.' if remember else 'Guest is stopped.'
     print('  Connecting to '+host+'…\n',flush=True)
@@ -90,6 +100,9 @@ def main():
     c=pve.read()
     if 'error' in c:raise ValueError('Connect through Proxmox Setup first.')
     result=pve.check(c)
+    if args[:1]==['sync'] and result.get('guests'):
+        import ssh_hosts
+        return ssh_hosts.sync(c,result['guests'],args[1:])
     if result['error']:raise ValueError(result['error'])
     guests=result['guests']
     if args==['choose']:

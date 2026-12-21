@@ -21,8 +21,9 @@ class Update(unittest.TestCase):
  def test_target(self):
     for host in ('gitea','kami@192.0.2.11'):
         self.assertEqual(power.ssh_command(host)[-2:],['--',host])
-    for host in ('-V','bad name','root@-foo','a;b','user@host:2222',''):
+    for host in ('-V','bad name','root@-foo','a;b','user@host:0','a:65536','a:22 -v',''):
         self.assertRaises(ValueError,power.ssh_command,host)
+    self.assertEqual(power.ssh_command('user@host:2222')[-4:],['-p','2222','--','user@host'])
  def test_lock(self):
     with tempfile.TemporaryDirectory() as d:
         b=Path(d)/'rice';shutil.copytree(ROOT/'config',b)

@@ -42,7 +42,7 @@ cp -a config/shell/. ~/.config/kamikazeos/shell/
 | Keys | Action |
 |---|---|
 | Super + Return / I | Open Kitty / show system meters |
-| Super + D / Space | Dashboard / Fuzzel launcher |
+| Super + D / Space | Keyboard dashboard / Rofi launcher (Fuzzel fallback) |
 | Super + W | Browse wallpapers |
 | Super + 1–5 | Switch workspace |
 | Super + Shift + 1–5 | Move the active window to a workspace |
@@ -80,7 +80,7 @@ Kitty uses **Ctrl + Shift + ↓ / ↑** for transparency. **Ctrl + Shift + Backs
 <summary>Exact packages requested by install.sh</summary>
 
 ```text
-hyprland hyprlock hyprshutdown quickshell kitty zsh python3 fuzzel swaybg mako grim slurp wl-clipboard brightnessctl btop duf fastfetch playerctl pulseaudio-utils bluez python3-gobject-base python3-pillow python3-tkinter python3-pyqt6 fontconfig nm-connection-editor openssh-clients qt6-qtdeclarative
+hyprland hyprlock hyprshutdown quickshell kitty zsh python3 rofi fuzzel swaybg mako grim slurp wl-clipboard brightnessctl btop duf fastfetch playerctl pulseaudio-utils bluez python3-gobject-base python3-pillow python3-tkinter python3-pyqt6 fontconfig nm-connection-editor openssh-clients qt6-qtdeclarative
 ```
 
 </details>
@@ -110,7 +110,7 @@ For playback elsewhere with the laptop client closed, select **Connect**, pick a
 
 Both desktops use the same local authorization. A normal update, login or session change requires no setup. Check with `python3 ~/.config/kamikazeos/bin/spotify.py status` without launching a browser. The helper refreshes access automatically. Only use `authorize-devices` for an older search-only grant if Connect reports missing permissions. Spotify [requires renewed authorization after six months](https://developer.spotify.com/blog/2026-06-18-refresh-token-expiration) or if access is revoked. Run `connect` in that case to reuse the saved Client ID.
 
-**Proxmox → Quick SSH** opens Kitty immediately, without a cluster request. Enter an alias, IP or `user@host`. Use a guest’s **SSH ↗** button to remember its destination. [SSH troubleshooting](docs/CONNECTIONS.md#ssh-in-kitty).
+**Proxmox → Quick SSH** opens Kitty immediately, without a cluster request. Enter an imported VMID, guest name, alias, IP or `user@host[:port]`. Use a guest’s **SSH ↗** button to remember its destination. [SSH troubleshooting](docs/CONNECTIONS.md#ssh-in-kitty).
 
 Proxmox uses the same saved API token in both desktops. Open **Proxmox → Setup** in the dashboard. A floating Kitty prompt tests and saves the connection. Press Ctrl+C to cancel. Guest SSH opens in the same prompt and remembers only the destination. Enter accepts a saved alias or host. Type `-` to forget it. Keep the secret blank on later edits to reuse it for the same URL, token ID and CA. Changes to those fields require entering the secret. SSH and guest power confirmations stay separate.
 
@@ -187,3 +187,13 @@ python3 -B -m unittest discover -s tests
 bash tests/test_rail.sh
 bash tests/test_rollback.sh
 ```
+
+## Moving windows and launching apps
+
+Existing installation? Run `sudo dnf install rofi`, then `bash update-desktop.sh` and `hyprctl reload`. Open a fresh Kitty with **Super + Enter**. It starts centered and floating. **Super + left drag** moves any floating window, **Super + right drag** resizes, and **Super + V** switches between floating and tiled. **Super + Space** or the grid opens Rofi. The 36px top bar keeps the five workspaces, track, clock, status menu and image drop zone.
+
+For mouse-only title bars, run `bash terminal-bar.sh` from Hyprland with hyprpm and build tools installed. This opt-in installs the official [hyprbars plugin](https://github.com/hyprwm/hyprland-plugins/tree/main/hyprbars). It runs native code in Hyprland and adds bars to other decorated windows too. Use the matching Hyprland build and headers. After compositor upgrades run `hyprpm update`. Disable with `bash terminal-bar.sh --disable`. Modifier drag works independently.
+
+## Import guest SSH targets
+
+**Proxmox → Import SSH** looks up visible containers and VMs, including static addresses on stopped guests. Enter the container login, VM login and container port when prompted. Edit by ID, review every destination, then type **s**. Existing targets are preserved unless edited. Use [the container setup guide](docs/CONNECTIONS.md#container-setup) to add a separate key-only listener.

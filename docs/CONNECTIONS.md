@@ -66,3 +66,13 @@ Tested with simulated VPN commands and Qt offscreen rendering. No live Cisco ses
 
 The amber indicator shows a pending request. A green lock means the Cisco client reported Connected at the last status check. It does not verify Internet access, DNS or the routes protected by the VPN. The traffic numbers refer to the default interface. If the panel reports Unknown, check the Cisco app before reconnecting. The preview uses simulated responses and skips the external terminal and authentication windows.
 
+
+## Container setup
+
+From the laptop checkout, run `bash tools/setup-lxc.sh 200 201` with your own container IDs. Enter the Proxmox node address and verify its SSH host key against the console. Requires administrative SSH as root on that node. If unavailable, copy tools/lxc-node.sh and the **public** key to the node by a trusted method and run `bash lxc-node.sh "$(awk '{print $2}' kami_lxc.pub)" 200 201` as root. Never copy a private key.
+
+The laptop helper creates or reuses ~/.ssh/kami_lxc and sends only the public key. Choose a passphrase and use `ssh-add ~/.ssh/kami_lxc` with a running agent for reuse. The node records one random port in ~/.kami-lxc-port. Running Debian/Ubuntu containers need Bash, systemd, iproute2 and openssh-server with host keys. Stopped containers are skipped. Rerun after starting them. Other guests, existing accounts and port conflicts need manual review. No VMs are provisioned.
+
+The separate kami-lxc-ssh.service listens on all guest IPv4 interfaces. Restrict its TCP port to trusted LAN or VPN clients in your firewall. No router or firewall changes are made. The random port alone provides little protection. The listener only allows the supplied key for the unprivileged kamiops user, with forwarding disabled. Existing SSH listeners keep their policies. Verify the printed host fingerprints on first use. To stop the extra listener inside a guest, run `systemctl disable --now kami-lxc-ssh.service`. This leaves the account and its files intact.
+
+In **Import SSH**, use kamiops and the printed port for containers. For VMs provide their existing username and edit individual targets as needed. The guest agent and audit permissions may be needed for live VM addresses. Fill missing entries with a verified alias or user@host:port. Saved records are local to ~/.config/kamikaze-pve/ssh.json. Quick SSH accepts their IDs and names. For a direct check use `ssh -i ~/.ssh/kami_lxc -p PORT kamiops@IP`.

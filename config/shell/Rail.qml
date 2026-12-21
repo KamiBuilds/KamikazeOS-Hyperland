@@ -1,52 +1,65 @@
 import QtQuick
 import Quickshell.Hyprland
 import "."
-Item {
+Rectangle {
     id:rail
     property string clock
     property bool opened
+    property int battery:-1
+    property var desktop:({})
+    readonly property var audio:(desktop.audio || []).find(a=>a.default) || (desktop.audio || [])[0]
     signal menu()
     signal launch()
     signal switchTo(int number)
-    component Blade: Rectangle {
-        radius:5
-        color:Theme.glass
-        border.color:Theme.accent
-        transform: Matrix4x4 { matrix:Qt.matrix4x4(1,-0.23,0,5, 0,1,0,0, 0,0,1,0, 0,0,0,1) }
+    color:Qt.rgba(Theme.bg.r,Theme.bg.g,Theme.bg.b,0.91)
+    FontLoader { id:icons; source:Theme.iconFontUrl }
+    component Icon: Text {
+        font.family:icons.name
+        font.pixelSize:17
+        color:Theme.fg
+        anchors.verticalCenter:parent.verticalCenter
     }
-    Blade { x:13;y:6;width:286;height:40 }
     Row {
-        x:16; anchors.verticalCenter:parent.verticalCenter;spacing:4
+        id:left
+        x:8; height:parent.height
         Item {
-            width:46;height:36
-            Text { anchors.centerIn:parent;text:"K /";font.bold:true;font.italic:true;font.pixelSize:17;color:Theme.accent }
-            MouseArea { anchors.fill:parent;onClicked:rail.launch() }
+            width:42;height:rail.height
+            Icon { anchors.horizontalCenter:parent.horizontalCenter; text:"\uf00a"; color:launchHit.containsMouse?Theme.fg:Theme.accent }
+            MouseArea { id:launchHit;anchors.fill:parent;hoverEnabled:true;onClicked:rail.launch() }
         }
         Repeater {
             model:5
             Item {
                 required property int index
                 property bool chosen:Hyprland.focusedWorkspace?.id===index+1
-                width:42;height:36
-                Blade { anchors.centerIn:parent;width:39;height:30;color:parent.chosen?Theme.accent:hit.containsMouse?Theme.surface:"transparent";border.width:0
-                    Behavior on color { ColorAnimation { duration:170 } }
+                width:rail.width<560?25:34;height:rail.height
+                Rectangle {
+                    anchors.horizontalCenter:parent.horizontalCenter;anchors.bottom:parent.bottom
+                    width:parent.chosen?20:hit.containsMouse?8:0;height:2;radius:1;color:Theme.accent
+                    Behavior on width { NumberAnimation { duration:170;easing.type:Easing.OutCubic } }
                 }
-                Text { anchors.centerIn:parent;text:"0"+(parent.index+1);font.pixelSize:13;font.bold:true;color:parent.chosen?Theme.onAccent:Theme.fg }
+                Text { anchors.centerIn:parent;text:parent.index+1;font.pixelSize:13;font.bold:parent.chosen;color:parent.chosen?Theme.accent:hit.containsMouse?Theme.fg:Theme.muted }
                 MouseArea { id:hit;anchors.fill:parent;hoverEnabled:true;onClicked:rail.switchTo(parent.index+1) }
             }
         }
     }
-    Rectangle { x:318;y:25;height:1;width:Math.max(0,rail.width/2-435);color:Theme.border }
-    Blade { anchors.horizontalCenter:parent.horizontalCenter;y:6;height:40;width:206;visible:rail.width>=850 }
-    Text { anchors.centerIn:parent;text:rail.clock;visible:rail.width>=850;font.pixelSize:14;font.letterSpacing:1;color:Theme.accent }
-    Rectangle { x:rail.width/2+117;y:25;height:1;width:Math.max(0,rail.width/2-240);color:Theme.border }
-    Item {
-        x:rail.width-105;y:6;width:92;height:40
-        Blade { anchors.fill:parent;color:Theme.accent; border.color:rail.opened?Theme.fg:Theme.accent; border.width:rail.opened?2:1 }
+    Text {
+        x:left.x+left.width+24;anchors.verticalCenter:parent.verticalCenter
+        width:Math.max(0,rail.width/2-x-120);elide:Text.ElideRight
+        visible:width>120 && !!rail.desktop.media?.playing
+        text:"♫    "+(rail.desktop.media?.title || "");font.pixelSize:12;color:Theme.muted
+        textFormat:Text.PlainText
+    }
+    Text { anchors.centerIn:parent;text:rail.clock;visible:rail.width>=670;font.pixelSize:13;color:Theme.fg }
+    Rectangle {
+        anchors.right:parent.right;height:parent.height;width:status.width+34
+        color:trigger.containsMouse || rail.opened?Theme.surface:"transparent"
         Row {
-            anchors.centerIn:parent;spacing:4
-            Repeater { model:3;Rectangle {required property int index;width:3;height:9+index*4;y:9-index*2;color:Theme.onAccent;rotation:13} }
-            Text { text:"  ⌄";font.pixelSize:20;color:Theme.onAccent;rotation:rail.opened?180:0;Behavior on rotation { NumberAnimation { duration:190 } } }
+            id:status;anchors.centerIn:parent;spacing:14;height:parent.height
+            Icon { visible:rail.width>420 && !!rail.desktop.network?.wifi; text:"\uf1eb";color:rail.desktop.network?.ssid?Theme.fg:Theme.muted }
+            Icon { visible:rail.width>420 && !!rail.audio; text:rail.audio?.muted?"\uf026":"\uf028" }
+            Text { anchors.verticalCenter:parent.verticalCenter;visible:rail.battery>=0 && rail.width>300;text:rail.battery+"%";font.pixelSize:13;color:rail.battery<20?Theme.accent:Theme.fg }
+            Icon { text:"\uf078";color:Theme.accent;rotation:rail.opened?180:0;Behavior on rotation { NumberAnimation { duration:180 } } }
         }
         MouseArea {id:trigger;anchors.fill:parent;hoverEnabled:true;onClicked:rail.menu()}
     }

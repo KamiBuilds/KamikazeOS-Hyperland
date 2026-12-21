@@ -16,9 +16,10 @@ ColumnLayout {
     }
     Text { Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; text:lab.info.error==="Setup"?"Connect a Proxmox API token for monitoring and optional guest power controls. SSH uses your own guest login.":lab.info.error||("Updated "+lab.info.time+"   ·   "+lab.info.running+" guests running") }
     RowLayout {
-        visible:!lab.info.error
+        visible:!lab.info.error || (lab.info.guests||[]).length>0
+        Pill { label:"Import SSH"; selected:true; onClicked:lab.manage(["sync"]) }
         Pill { label:"Manage power"; onClicked:lab.manage(["choose"]) }
-        Text { text:"SSH uses OpenSSH"; color:Theme.muted; font.pixelSize:12 }
+
     }
     signal manage(var guest)
     Repeater {

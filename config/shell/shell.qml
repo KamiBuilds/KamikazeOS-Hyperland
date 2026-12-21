@@ -205,12 +205,14 @@ Scope {
             required property var modelData
             screen: modelData
             anchors { top: true; left: true; right: true }
-            implicitHeight: 52
+            implicitHeight: 36
             WlrLayershell.namespace:"kamikaze-bar"
             color: "transparent"
             Rail {
                 anchors.fill:parent
                 clock:root.clock
+                battery:root.metrics.battery
+                desktop:root.desktop
                 opened:root.opened&&root.dashboardScreen===bar.screen
                 onLaunch:root.action(["launcher"])
                 onSwitchTo:n=>root.action(["workspace",String(n)])

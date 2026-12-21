@@ -53,3 +53,7 @@ hl.config({ecosystem={no_update_news=true}})
 hl.bind("Super_L",hl.dsp.exec_cmd(control.." dashboard"),{release=true})
 
 hl.window_rule({match={class="^kami-lab$"},float=true,center=true})
+hl.window_rule({match={class="^kami-terminal$"},float=true,center=true})
+hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })
+hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
+hl.on("hyprland.start", function() hl.exec_cmd(string.format("%q", base.."/bin/load-titlebars")) end)

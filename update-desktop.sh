@@ -7,7 +7,7 @@ state="${XDG_STATE_HOME:-$HOME/.local/state}/kamikazeos"
 mkdir -p "$state"
 backup=$(mktemp -d "$state/before-cleanup.XXXXXXXX")
 echo "Backup: $backup"
-for file in bin/{blue,metrics,pve,power,fetch-layout,weather,feedback,capture,spotify,theme,desktop,prompt_ui,quick_ssh,vpn}.py bin/kami-kitty bin/control bin/find-files.py bin/study bin/packettracer kitty/.zshrc shell/qmldir shell/{CaptureOverlay,Rail,Theme,MusicCard,VpnPanel,VolumeSlider,Pill,ToggleRow,Sky,Lab,Desktop,SectionStrip,QuickControls,shell}.qml; do
+for file in rofi.rasi bin/load-titlebars bin/{blue,metrics,pve,power,fetch-layout,weather,feedback,capture,spotify,theme,desktop,prompt_ui,quick_ssh,ssh_hosts,vpn}.py bin/kami-kitty bin/control bin/find-files.py bin/study bin/packettracer kitty/.zshrc shell/qmldir shell/{CaptureOverlay,Rail,Theme,MusicCard,VpnPanel,VolumeSlider,Pill,ToggleRow,Sky,Lab,Desktop,SectionStrip,QuickControls,shell}.qml; do
     mkdir -p "$backup/$(dirname "$file")"
     if [[ -e "$base/$file" ]]; then cp -a "$base/$file" "$backup/$file"; fi
     src=config/$file
@@ -41,6 +41,12 @@ for ext in lua conf; do
         printf '\n' >> "$file"
         grep -F 'kami-lab' config/hypr/hyprland.lua >> "$file"
     fi
+    for token in kami-terminal mouse:272 mouse:273 load-titlebars; do
+        if ! grep -Fq "$token" "$file" && grep -Fq "$token" "config/hypr/hyprland.$ext"; then
+            printf '\n' >> "$file"
+            grep -F "$token" "config/hypr/hyprland.$ext" >> "$file"
+        fi
+    done
     # Only migrate the stock shortcut, preserving custom command lines.
     sed -i -e '/^exec("SUPER + D",control[.][.]" dashboard")$/s/ dashboard/ navigate/' \
            -e '/^bind = SUPER, D, exec, [$]ctl dashboard$/s/ dashboard/ navigate/' "$file"
