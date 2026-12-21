@@ -23,6 +23,18 @@ bash install.sh --install
 
 Log out, choose **Hyprland** in the session menu and sign in. The top-right arrow opens the icon strip. Changing the wallpaper updates the shell palette and Hyprlock background. System login uses a separate image.
 
+## Automatic startup
+
+Hyprland starts `bin/start-shell` at login. The launcher runs Quickshell independently of your terminal and retries up to three times after an exit, including a manual stop. A minute of stable operation resets the retry count. Repeated failures pause recovery until the next login. Check `~/.local/state/kamikazeos/shell.log` for details. Keep this hook as the only launcher. Plasma has its own startup settings.
+
+For an existing installation, save your work and stop any foreground Quickshell test with Ctrl+C. From the repository directory run the following, then log out and choose Hyprland again.
+
+```bash
+git pull --ff-only &&
+install -m 755 bin/start-shell ~/.config/kamikazeos/bin/start-shell &&
+cp -a config/shell/. ~/.config/kamikazeos/shell/
+```
+
 ## Super shortcuts
 
 **Super** is the Windows or Meta key. The installer binds these only in Hyprland.

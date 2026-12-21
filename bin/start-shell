@@ -3,17 +3,52 @@ set -eu
 base="${XDG_CONFIG_HOME:-$HOME/.config}/kamikazeos"
 # Only run in Hyprland. Clean up children when the compositor exits.
 [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] || exit 1
+# Only one session launcher per compositor. Children must not hold its lock.
+exec 9>"${XDG_RUNTIME_DIR:?}/kami-shell-${HYPRLAND_INSTANCE_SIGNATURE}.lock"
+flock -n 9 || exit 0
 export XDG_CURRENT_DESKTOP=Hyprland
 dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE || true
 pids=()
-cleanup(){ for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done; }
+qs_pid=
+cleanup(){
+  if [[ -n "$qs_pid" ]]; then kill "$qs_pid" 2>/dev/null || true; fi
+  for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done; }
 trap cleanup EXIT
 trap 'exit 0' TERM INT
 python3 "$base/bin/theme.py" restore >/dev/null || true
-mako --config "$base/mako.conf" & pids+=("$!")
+mako --config "$base/mako.conf" 9>&- & pids+=("$!")
 for agent in /usr/libexec/kf6/polkit-kde-authentication-agent-1 /usr/libexec/polkit-kde-authentication-agent-1 /usr/lib/polkit-kde-authentication-agent-1; do
-  if [[ -x "$agent" ]]; then "$agent" & pids+=("$!"); break; fi
+  if [[ -x "$agent" ]]; then "$agent" 9>&- & pids+=("$!"); break; fi
 done
-mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/kamikazeos"
-quickshell -p "$base/shell/shell.qml" >"${XDG_STATE_HOME:-$HOME/.local/state}/kamikazeos/shell.log" 2>&1 & pids+=("$!")
-while hyprctl version >/dev/null 2>&1; do sleep 3; done
+state="${XDG_STATE_HOME:-$HOME/.local/state}/kamikazeos"
+mkdir -p "$state"
+log="$state/shell.log"
+: >"$log"
+failures=0
+misses=0
+while :; do
+  if ! hyprctl version >/dev/null 2>&1; then
+    misses=$((misses+1))
+    if (( misses >= 3 )); then break; fi
+    sleep 1
+    continue
+  fi
+  misses=0
+  if [[ -n "$qs_pid" ]] && ! kill -0 "$qs_pid" 2>/dev/null; then
+    status=0
+    wait "$qs_pid" || status=$?
+    qs_pid=
+    if (( SECONDS - started >= 60 )); then failures=0; fi
+    failures=$((failures+1))
+    printf 'Quickshell exited (%s). Attempt %s of 4.\n' "$status" "$failures" >>"$log"
+    if (( failures >= 4 )); then
+      printf 'Recovery paused until the next Hyprland login.\n' >>"$log"
+    fi
+  fi
+  if [[ -z "$qs_pid" ]] && (( failures < 4 )); then
+    started=$SECONDS
+    quickshell -p "$base/shell/shell.qml" 9>&- >>"$log" 2>&1 &
+    qs_pid=$!
+  fi
+  sleep 3 9>&-
+done
