@@ -41,7 +41,12 @@ def render(original, strokes):
     for tool,color,size,points in strokes:
         a,b=points[0],points[-1]
         box=(min(a[0],b[0]),min(a[1],b[1]),max(a[0],b[0]),max(a[1],b[1]))
-        if tool=='Crop':
+        if tool=='Highlight':
+            layer=Image.new('RGBA',image.size,(0,0,0,0))
+            marker=ImageDraw.Draw(layer)
+            marker.line(points if len(points)>1 else [a,a],fill=color+'60',width=max(10,4*size),joint='curve')
+            image.paste(layer,mask=layer.getchannel('A'))
+        elif tool=='Crop':
             if box[2]>box[0] and box[3]>box[1]:
                 image=image.crop((box[0],box[1],box[2]+1,box[3]+1))
                 draw=ImageDraw.Draw(image)
@@ -131,18 +136,23 @@ def edit(original):
             painter.end()
     win=QWidget()
     win.setWindowTitle('KamikazeOS  /  Capture')
-    win.resize(1120,720)
+    win.resize(1120,760)
     win.setStyleSheet("""
         QWidget {{background:{panel};color:{fg};font-size:14px}}
         QPushButton,QSpinBox,QComboBox {{background:{surface};padding:8px 12px;border:1px solid {border};border-radius:9px}}
         QPushButton:hover {{border-color:{accent};color:{accent}}}
         QPushButton:checked {{background:{accent};color:{on}}}
+        QWidget#tools {{background:{surface};border:1px solid {border};border-radius:16px}}
+        QWidget#tools QPushButton {{padding:7px 8px;border-color:transparent}}
+        QWidget#tools QPushButton:hover {{border-color:{accent}}}
+        QWidget#tools QPushButton:checked {{background:{accent};color:{on}}}
         QWidget#preview {{background:{bg};border-radius:14px}}
         QPushButton#primary {{background:{accent};color:{on};font-weight:bold}}
         QLabel {{color:{accent};font-weight:bold}}
     """.format(**colors))
     layout=QVBoxLayout(win)
-    layout.setContentsMargins(16,16,16,16)
+    layout.setContentsMargins(14,12,14,12)
+    layout.setSpacing(10)
     top=QHBoxLayout()
     layout.addLayout(top)
     top.addWidget(QLabel('K /   CAPTURE'))
@@ -155,14 +165,9 @@ def edit(original):
     delay.setRange(0,30)
     delay.setSuffix(' s')
     top.addWidget(delay)
-    middle=QHBoxLayout()
-    layout.addLayout(middle,1)
-    side=QVBoxLayout()
-    middle.addLayout(side)
-    side.addWidget(QLabel('  ANNOTATE'))
     tools=QComboBox(win)
     tools.hide()
-    tools.addItems(['Pen','Arrow','Box','Redact','Crop'])
+    tools.addItems(['Pen','Highlight','Arrow','Box','Redact','Crop'])
     weight=QSpinBox()
     weight.setRange(1,48)
     weight.setValue(5)
@@ -171,7 +176,13 @@ def edit(original):
     canvas=Canvas()
     canvas.setCursor(Qt.CursorShape.CrossCursor)
     canvas.setObjectName('preview')
-    middle.addWidget(canvas,1)
+    layout.addWidget(canvas,1)
+    toolbar=QWidget()
+    toolbar.setObjectName('tools')
+    bar=QHBoxLayout(toolbar)
+    bar.setContentsMargins(9,7,9,7)
+    bar.setSpacing(5)
+    layout.addWidget(toolbar,0,Qt.AlignmentFlag.AlignHCenter)
     def button(row,label,fn,key=None):
         b=QPushButton(label)
         row.addWidget(b)
@@ -212,21 +223,33 @@ def edit(original):
             status.setText('Capture failed')
         finally:win.show()
     button(top,'＋ New capture',retake,'Ctrl+N')
-    button(top,'Undo',undo,'Ctrl+Z')
-    button(top,'Redo',redo,'Ctrl+Shift+Z')
     button(top,'×',win.close,'Esc')
     choices=[]
     def select(i):
         tools.setCurrentIndex(i)
         for j,btn in enumerate(choices):btn.setChecked(i==j)
-    for i,icon in enumerate(['✎','↗','□','▰','⌗']):
-        btn=button(side,icon+'   '+tools.itemText(i),lambda i=i:select(i))
+    for i,icon in enumerate(['✎','▥','↗','□','▰','⌗']):
+        btn=button(bar,icon+'  '+tools.itemText(i),lambda i=i:select(i))
+        btn.setToolTip(tools.itemText(i))
         btn.setCheckable(True)
         choices.append(btn)
     select(0)
-    side.addStretch()
-    side.addWidget(weight)
-    swatch=button(side,'Color',choose)
+    bar.addSpacing(6)
+    bar.addWidget(weight)
+    swatch=button(bar,'Color',choose)
+    bar.addSpacing(6)
+    button(bar,'↶ Undo',undo,'Ctrl+Z')
+    button(bar,'↷ Redo',redo,'Ctrl+Shift+Z')
+    from PyQt6.QtCore import QEvent, QObject
+    class ResizeTools(QObject):
+        def eventFilter(self,obj,event):
+            if event.type()==QEvent.Type.Resize:
+                for i,btn in enumerate(choices):
+                    symbol=['✎','▥','↗','□','▰','⌗'][i]
+                    btn.setText(symbol if win.width()<935 else symbol+'  '+tools.itemText(i))
+            return False
+    resizeTools=ResizeTools()
+    win.installEventFilter(resizeTools)
     swatch.setStyleSheet('border:2px solid '+canvas.ink)
     bottom=QHBoxLayout()
     layout.addLayout(bottom)

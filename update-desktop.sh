@@ -7,7 +7,7 @@ state="${XDG_STATE_HOME:-$HOME/.local/state}/kamikazeos"
 mkdir -p "$state"
 backup=$(mktemp -d "$state/before-cleanup.XXXXXXXX")
 echo "Backup: $backup"
-for file in bin/{blue,metrics,pve,power,fetch-layout,weather,feedback,capture}.py bin/control bin/find-files.py bin/study bin/packettracer kitty/.zshrc shell/qmldir shell/{Rail,Theme,MusicCard,VpnPanel,VolumeSlider,Pill,ToggleRow,Sky,Lab,Desktop,SectionStrip,QuickControls,shell}.qml; do
+for file in bin/{blue,metrics,pve,power,fetch-layout,weather,feedback,capture,spotify}.py bin/control bin/find-files.py bin/study bin/packettracer kitty/.zshrc shell/qmldir shell/{Rail,Theme,MusicCard,VpnPanel,VolumeSlider,Pill,ToggleRow,Sky,Lab,Desktop,SectionStrip,QuickControls,shell}.qml; do
     mkdir -p "$backup/$(dirname "$file")"
     if [[ -e "$base/$file" ]]; then cp -a "$base/$file" "$backup/$file"; fi
     src=config/$file
@@ -36,6 +36,9 @@ for ext in lua conf; do
     file="$cfg/hyprland.$ext"
     [[ -f "$file" ]] || continue
     cp -a "$file" "$backup/"
+    # Only migrate the stock shortcut, preserving custom command lines.
+    sed -i -e '/^exec("SUPER + D",control[.][.]" dashboard")$/s/ dashboard/ navigate/' \
+           -e '/^bind = SUPER, D, exec, [$]ctl dashboard$/s/ dashboard/ navigate/' "$file"
     if ! grep -qi 'Super_L' "$file"; then
         printf '\n' >> "$file"
         grep 'Super_L' "config/hypr/hyprland.$ext" >> "$file"

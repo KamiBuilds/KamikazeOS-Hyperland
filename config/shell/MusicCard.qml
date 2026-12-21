@@ -7,11 +7,20 @@ Rectangle {
     property bool searching:false
     property bool busy:false
     property var matches:[]
+    property var outputs:[]
+    property string deviceId:""
+    property string deviceName:""
+    function chooseOutput(key,name) {
+        deviceId=key
+        deviceName=name
+        outputs=[]
+        notice=""
+    }
     property string notice:""
     signal request(string operation, string value)
     onSearchingChanged: {
         if (searching) Qt.callLater(()=>{ if (card.searching) query.forceActiveFocus() })
-        else { query.focus=false; query.text=""; matches=[]; notice="" }
+        else { query.focus=false; query.text=""; matches=[]; chooseOutput("","") }
     }
     function lookup() {
         if (busy || !query.text.trim()) return
@@ -21,6 +30,8 @@ Rectangle {
     function receive(response) {
         if (!searching) return
         if (response.sent) { searching=false; return }
+        if (response.remote) { notice="Sent to "+deviceName+". Controls below stay local."; return }
+        if (response.devices) outputs=response.devices
         if (response.tracks) matches=response.tracks
         notice=response.message||""
     }
@@ -44,7 +55,7 @@ Rectangle {
                 Layout.fillWidth:true; spacing:3
                 Text { text:card.media.player.toLowerCase().startsWith("spotify")?"SPOTIFY":"NOW PLAYING"; color:Theme.accent; font.pixelSize:11; font.weight:Font.Bold; font.letterSpacing:1.5 }
                 Text { text:card.media.title; color:Theme.fg; font.pixelSize:16; font.weight:Font.Bold; Layout.fillWidth:true; elide:Text.ElideRight }
-                Text { text:card.media.artist||"Open Spotify to play music"; color:Theme.muted; font.pixelSize:12; Layout.fillWidth:true; elide:Text.ElideRight }
+                Text { text:card.media.artist||"Click the cassette to pick a song"; color:Theme.muted; font.pixelSize:12; Layout.fillWidth:true; elide:Text.ElideRight }
             }
         }
         Tape {
@@ -74,9 +85,29 @@ Rectangle {
                 Pill { label:card.busy?"…":"Search"; selected:true; available:!card.busy && !!query.text.trim(); onClicked:card.lookup() }
                 Pill { label:"×"; onClicked:card.searching=false }
             }
+            RowLayout {
+                Layout.fillWidth:true
+                Pill { label:"Laptop"; selected:!card.deviceId; available:!card.busy; onClicked:card.chooseOutput("","") }
+                Pill { label:card.outputs.length?"Close":"Connect"; selected:!!card.deviceId; available:!card.busy
+                    onClicked: { if(card.outputs.length)card.outputs=[]; else card.request("devices","") } }
+                Text { Layout.fillWidth:true; text:card.deviceName||"Start app on play"; textFormat:Text.PlainText
+                    color:Theme.muted; font.pixelSize:12; elide:Text.ElideRight }
+            }
+            Repeater {
+                model:card.outputs
+                Rectangle {
+                    required property var modelData
+                    Layout.fillWidth:true; implicitHeight:35; radius:9; color:deviceHit.containsMouse?Theme.surface:Theme.panel
+                    Text { anchors.fill:parent; anchors.leftMargin:12; verticalAlignment:Text.AlignVCenter
+                        text:"♫   "+modelData.name; textFormat:Text.PlainText; color:Theme.fg; elide:Text.ElideRight }
+                    MouseArea { id:deviceHit; property bool keyChoice:true; anchors.fill:parent; hoverEnabled:true
+                        enabled:!card.busy; cursorShape:Qt.PointingHandCursor
+                        onClicked:card.chooseOutput(modelData.id,modelData.name) }
+                }
+            }
             Text { text:card.notice; visible:!!text; Layout.fillWidth:true; color:Theme.muted; font.pixelSize:12; wrapMode:Text.Wrap; textFormat:Text.PlainText }
             Repeater {
-                model:card.matches
+                model:card.outputs.length?[]:card.matches
                 Rectangle {
                     required property var modelData
                     Layout.fillWidth:true; implicitHeight:43; radius:8; color:hit.containsMouse?Theme.surface:Theme.panel
@@ -90,6 +121,7 @@ Rectangle {
                 }
             }
         }
+        Text { visible:!!card.deviceId; text:"LAPTOP CONTROLS"; color:Theme.muted; font.pixelSize:11; font.letterSpacing:1 }
         VolumeSlider { Layout.fillWidth:true; level:card.media.position; maximum:card.media.length||1; available:card.media.available&&card.media.length>0; onAdjusted: v=>card.command(["seek",String(v)]) }
         RowLayout {
             Text { text:card.stamp(card.media.position); color:Theme.muted; font.pixelSize:11 }

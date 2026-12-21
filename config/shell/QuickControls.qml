@@ -9,6 +9,7 @@ ColumnLayout {
     signal command(var args)
     spacing:12
     required property int page
+    readonly property bool pinRequested:bt.active && (bt.info.prompt==="key" || bt.info.prompt==="pin")
     readonly property var net:desktopData.network
     ToggleRow {
         visible:q.page===1; Layout.fillWidth:true; title:"Wi-Fi"

@@ -39,7 +39,7 @@ class Cassette(unittest.TestCase):
             self.assertFalse(s.CACHE.exists())
 
     def test_player(self):
-        with patch.object(s.subprocess,"run") as run:
+        with patch.object(s.shutil,"which",return_value=None),patch.object(s.subprocess,"run") as run:
             run.return_value=Mock(stdout="firefox\n",returncode=0)
             with self.assertRaises(s.Notice):
                 s.play(ID)
@@ -49,3 +49,30 @@ class Cassette(unittest.TestCase):
             self.assertEqual(run.call_args.args[0],["playerctl","--player","spotify.instance1","open","spotify:track:"+ID])
             with self.assertRaises(s.Notice):
                 s.play("--help")
+
+    def test_launch_then_send(self):
+        for native in (True,False):
+            with patch.object(s.shutil,"which",side_effect=lambda name: native or name=="flatpak"), \
+                 patch.object(s.subprocess,"Popen") as start,patch.object(s.subprocess,"run") as run, \
+                 patch.object(s.time,"sleep"):
+                run.side_effect=[Mock(stdout="firefox")] + ([] if native else [Mock(returncode=0)]) + [
+                    Mock(stdout="spotify"),Mock(returncode=0)]
+                self.assertTrue(s.play(ID)["sent"])
+                self.assertEqual(start.call_args.args[0],["spotify"] if native else ["flatpak","run","com.spotify.Client"])
+                self.assertEqual(run.call_args.args[0][-1],"spotify:track:"+ID)
+
+    def test_connect(self):
+        with patch.object(s,"access",return_value="test"),patch.object(s.urllib.request,"urlopen") as api, \
+             patch.object(s,"launch",side_effect=AssertionError):
+            api.return_value.__enter__.return_value.read.return_value=s.json.dumps(dict(devices=[
+                dict(id=None),dict(id="x",is_restricted=True),dict(id="a",is_private_session=True),
+                dict(id="b&c",name="Phone")]))
+            self.assertEqual(s.main(["devices",""])["devices"],[dict(id="b&c",name="Phone")])
+            self.assertTrue(s.main(["play",ID,"b&c"])["remote"])
+            req=api.call_args.args[0]
+            self.assertEqual(req.method,"PUT")
+            self.assertEqual(req.full_url,"https://api.spotify.com/v1/me/player/play?device_id=b%26c")
+            self.assertEqual(s.json.loads(req.data),{"uris":["spotify:track:"+ID]})
+            api.side_effect=s.urllib.error.HTTPError("",403,"denied",{},None)
+            with self.assertRaisesRegex(s.Notice,"connect again"):
+                s.devices()

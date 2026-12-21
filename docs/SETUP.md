@@ -11,7 +11,7 @@ playerctl -l
 playerctl --player=spotify metadata --format '{{artist}} — {{title}}'
 ```
 
-Look for a player beginning with spotify. In the music tab click the cassette, paste a full open.spotify.com/track link and choose Play linked track. Web API setup is only needed to search by title and artist.
+Look for a player beginning with spotify. In the music tab click the cassette, paste a full open.spotify.com/track link and choose Play linked track. Web API setup enables catalog search and Spotify Connect.
 
 ### Enable search
 
@@ -35,7 +35,7 @@ python3 ~/.config/kamikazeos/bin/spotify.py connect
 python3 ~/.config/kamikazeos/bin/spotify.py search "Daft Punk One More Time"
 ```
 
-Open Music → cassette, type the artist and song, press Enter, then choose a track. Playback goes to Spotify Desktop through playerctl. If the callback is rejected, check the exact URI, including 127.0.0.1, the port and absence of a trailing slash. If the account cannot create an app, direct track links still work.
+Open Music → cassette, type the artist and song, press Enter, then choose a track. Laptop starts Spotify if needed and sends the song via playerctl. For another device, choose Connect, select a device and then click the track. If upgrading, repeat the connect command to grant playback read and control permissions. This requires Spotify Premium and an available device. The sliders and transport stay local. If the callback is rejected, check the exact URI, including 127.0.0.1, the port and absence of a trailing slash. If the account cannot create an app, direct track links still work.
 
 To remove the local session run `python3 ~/.config/kamikazeos/bin/spotify.py disconnect` and revoke the app in your Spotify account.
 

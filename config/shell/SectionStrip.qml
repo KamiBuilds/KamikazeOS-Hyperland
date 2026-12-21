@@ -4,6 +4,7 @@ import QtQuick.Controls
 import "."
 ColumnLayout {
     id:nav
+    property bool keyboardMode:false
     required property int current
     readonly property var order:[5,6,1,7,8,0,2,4,3]
     signal pick(int page)
@@ -48,6 +49,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth:true
         Text { text:nav.names[nav.current].toUpperCase(); font.pixelSize:13; font.bold:true; font.letterSpacing:2; color:Theme.accent; Layout.fillWidth:true }
+        Text { visible:nav.keyboardMode; text:"Esc · Return to app"; color:Theme.muted; font.pixelSize:11 }
         Pill { label:"×"; onClicked:nav.closeRequested() }
     }
 }

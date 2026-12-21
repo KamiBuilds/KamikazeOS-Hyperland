@@ -13,6 +13,8 @@ Scope {
     property var services: []
     property string clock: Qt.formatDateTime(new Date(), "ddd dd MMM  ·  HH:mm")
     property bool opened: false
+    property bool navigating:false
+    onOpenedChanged:if(!opened)navigating=false
     property var dashboardScreen: null
     property string telemetry: "Connecting…"
     property int tab: 3
@@ -108,6 +110,13 @@ Scope {
         function notify(message:string): void { root.toastMessage=message; expiry.restart() }
         target:"dashboard"
         function toggle(): void { if(chooser.visible)chooser.visible=false;else root.toggle(null) }
+        function navigate(): void {
+            if(chooser.visible){chooser.visible=false;return}
+            if(root.opened && root.navigating){root.opened=false;return}
+            if(!root.opened)root.toggle(null)
+            root.navigating=true
+            Qt.callLater(()=>{if(root.navigating)navPane.forceActiveFocus()})
+        }
         function walls(): void { root.openWalls(null) }
     }
     Process {
@@ -216,10 +225,12 @@ Scope {
     }
     PanelWindow {
         id: dashboard
-        WlrLayershell.keyboardFocus:visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        // Looking at the dashboard must not redirect keystrokes away from the focused app.
+        WlrLayershell.keyboardFocus:!visible ? WlrKeyboardFocus.None :
+            root.navigating ? WlrKeyboardFocus.Exclusive :
+            (musicCard.searching || quick.pinRequested) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         onVisibleChanged:{
             if(!visible){ musicCard.searching=false; navPane.cursor=null }
-            else Qt.callLater(()=>{if(dashboard.visible)navPane.forceActiveFocus()})
         }
         screen: root.dashboardScreen || Quickshell.screens[0]
         visible: root.opened
@@ -252,7 +263,11 @@ Scope {
                 scroll.contentY=Math.max(0,Math.min(y,Math.max(scroll.contentY,y+cursor.height-scroll.height+5)))
             }
             function key(k) {
-                if(k===Qt.Key_Escape){root.opened=false;return true}
+                if(k===Qt.Key_Escape){
+                    if(root.navigating){root.navigating=false;cursor=null}
+                    else root.opened=false
+                    return true
+                }
                 if(k===Qt.Key_Up || k===Qt.Key_Down){
                     move(k===Qt.Key_Up?-1:1);return true
                 }
@@ -286,6 +301,7 @@ Scope {
                 anchors.fill: parent; anchors.margins: 18; spacing: 12
                 SectionStrip {
                     id:strip
+                    keyboardMode:root.navigating
                     Layout.fillWidth:true; current:root.tab
                     onCloseRequested:root.opened=false
                     onPick: page=>{
@@ -344,13 +360,13 @@ Scope {
                         Lab { visible:root.tab===4; Layout.fillWidth:true; info:root.cluster; onManage:guest=>{root.opened=false;guestProc.command=["python3",root.base+"/bin/power.py"].concat(guest);guestProc.running=true}; onRefresh:pve.running=true; onSetup:{root.opened=false;setupPve.running=true} }
                         MusicCard {
                             id:musicCard
-                            onSearchingChanged:if(!searching && root.opened)navPane.forceActiveFocus()
+                            onSearchingChanged:if(!searching && root.navigating)navPane.forceActiveFocus()
                             busy:spotifyJob.running
                             onVisibleChanged:if (!visible) searching=false
                             onRequest:(operation,value)=>{
                                 if (spotifyJob.running) return
-                                notice=operation==="play"?"Sending to Spotify…":"Searching Spotify…"
-                                spotifyJob.command=["python3",root.base+"/bin/spotify.py",operation,value]
+                                notice=operation==="play"?"Sending to Spotify…":operation==="devices"?"Finding devices…":"Searching Spotify…"
+                                spotifyJob.command=["python3",root.base+"/bin/spotify.py",operation,value].concat(operation==="play" && musicCard.deviceId ? [musicCard.deviceId] : [])
                                 spotifyJob.running=true
                             }
                             visible:root.tab===5; Layout.fillWidth:true; media:root.desktop.media; onCommand:args=>root.control(args) }
@@ -368,6 +384,7 @@ Scope {
                             Pill { label:"Lock"; onClicked:{root.opened=false;root.action(["lock"])} }
                         }
                         QuickControls {
+                            id:quick
                             visible:root.opened && [1,6,7].includes(root.tab); Layout.fillWidth:true; page:root.tab
                             desktopData:root.desktop; feedback:root.feedback
                             onCommand:args=>root.control(args)

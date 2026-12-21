@@ -7,6 +7,12 @@ from PIL import Image
 import capture,pve,power,theme,weather
 
 class DesktopFeatures(unittest.TestCase):
+    def test_highlight(self):
+        image=Image.new("RGB",(50,50),"white")
+        marked=capture.render(image,[("Highlight","#ff0000",3,[(5,25),(40,25)])])
+        self.assertEqual(marked.getpixel((20,25)),(255,159,159))
+        self.assertEqual(capture.render(image,[]).getpixel((20,25)),(255,255,255))
+
     def test_edit(self):
         image=Image.new('RGB',(90,90),'white')
         output=capture.render(image,[('Arrow','red',2,[(5,5),(50,50)]),

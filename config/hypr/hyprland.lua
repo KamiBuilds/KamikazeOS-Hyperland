@@ -19,7 +19,7 @@ end)
 local function exec(key,cmd) hl.bind(key,hl.dsp.exec_cmd(cmd)) end
 exec("SUPER + Return",control.." terminal")
 exec("SUPER + I",control.." fetch")
-exec("SUPER + D",control.." dashboard")
+exec("SUPER + D",control.." navigate")
 exec("SUPER + Space",control.." launcher")
 exec("SUPER + L",control.." lock")
 exec("SUPER + SHIFT + S",control.." screenshot")

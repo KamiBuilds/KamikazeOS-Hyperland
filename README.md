@@ -56,9 +56,9 @@ cp -a config/shell/. ~/.config/kamikazeos/shell/
 | Super + L / Shift + Super + E | Lock / exit the session |
 | Media volume and brightness keys | Adjust output, mute or change brightness |
 
-Use F11 for Firefox’s own fullscreen. Tap **left Super** by itself to open or close the dashboard. Super+D still works. A custom Super_L binding takes precedence during updates.
+Use F11 for Firefox’s own fullscreen. Tap **left Super** by itself to open or close the dashboard. Typing stays in your app. Use **Super+D** to capture arrow keys for dashboard navigation and **Esc** to return to the app with the panel open. Click a search or PIN field to type into it. A custom Super_L binding takes precedence during updates.
 
-**Print** opens the full desktop in Capture. **Super+Shift+S** selects a region. Draw with Pen or Box, choose color and width, and undo with Ctrl+Z. Save (Ctrl+S) writes a PNG to `~/Pictures/Screenshots`. Copy image (Ctrl+C) places PNG data on the clipboard. Save + copy (Ctrl+Enter) does both. Esc discards the capture. Requires grim, slurp, wl-clipboard, python3-pillow and python3-pyqt6. The editor uses the current palette and does not require Satty or Swappy.
+**Print** opens the full desktop in Capture. **Super+Shift+S** selects a region. The toolbar below your image offers Pen, Highlight, Arrow, Box, Redact, Crop, color, width, undo and redo. Save (Ctrl+S) writes a PNG to `~/Pictures/Screenshots`. Copy image (Ctrl+C) places PNG data on the clipboard. Save + copy (Ctrl+Enter) does both. Esc discards the capture. Requires grim, slurp, wl-clipboard, python3-pillow and python3-pyqt6. The editor uses the current palette and does not require Satty or Swappy.
 
 ### Optional Afterglow login
 
@@ -89,7 +89,9 @@ Use `bash install.sh --configs-only` if dependencies are already present. Instal
 
 ## Spotify cassette
 
-Start Spotify Desktop and open **Dashboard → Media**. Click the cassette, paste a full Spotify track link or a `spotify:track:` URI, press Enter and click the result to play it locally. Escape closes search. Playback uses playerctl and targets Spotify only. The tape title follows the actual player. A successful request depends on the desktop player accepting the URI.
+Open **Dashboard → Media**. Click the cassette, paste a full Spotify track link or a `spotify:track:` URI, press Enter and click the result to play it locally. Escape closes search. Playback uses playerctl and targets Spotify only. The tape title follows the actual player. Choosing a track starts an installed Spotify desktop app on demand (native or Flatpak). Sign in once first.
+
+For playback elsewhere with the laptop client closed, run the connection step below again to grant device and playback access. Select **Connect**, pick a Premium Spotify device, then click a track. The output resets to Laptop when you close search. Transport and volume stay local.
 
 ### Enable title and artist search
 

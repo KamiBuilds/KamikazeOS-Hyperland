@@ -3,6 +3,7 @@ set -eu
 base="${XDG_CONFIG_HOME:-$HOME/.config}/kamikazeos"
 case "${1:-}" in
  terminal|fetch|storage|gpu|monitor) exec "$base/bin/kami-kitty" "$1" ;;
+ navigate) exec quickshell -p "$base/shell/shell.qml" ipc call dashboard navigate ;;
  dashboard) exec quickshell -p "$base/shell/shell.qml" ipc call dashboard toggle ;;
  walls) quickshell -p "$base/shell/shell.qml" ipc call dashboard walls || exec python3 "$base/bin/gallery.py" ;;
  studio) exec python3 "$base/bin/gallery.py" ;;
