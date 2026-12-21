@@ -58,7 +58,7 @@ cp -a config/shell/. ~/.config/kamikazeos/shell/
 
 Use F11 for Firefox’s own fullscreen. Tap **left Super** by itself to open or close the dashboard. Typing stays in your app. Use **Super+D** to capture arrow keys for dashboard navigation and **Esc** to return to the app with the panel open. Click a search or PIN field to type into it. A custom Super_L binding takes precedence during updates.
 
-**Print** opens the full desktop in Capture. **Super+Shift+S** selects a region. The toolbar below your image offers Pen, Highlight, Arrow, Box, Redact, Crop, color, width, undo and redo. Save (Ctrl+S) writes a PNG to `~/Pictures/Screenshots`. Copy image (Ctrl+C) places PNG data on the clipboard. Save + copy (Ctrl+Enter) does both. Esc discards the capture. Requires grim, slurp, wl-clipboard, python3-pillow and python3-pyqt6. The editor uses the current palette and does not require Satty or Swappy.
+**Print** shows the full desktop in a temporary Quickshell overlay. It leaves the workspace layout intact. Escape discards the preview. If the bar is unavailable, the standalone editor is the fallback. **Super+Shift+S** selects a region. The toolbar below your image offers Pen, Highlight, Arrow, Box, Redact, Crop, color, width, undo and redo. Save (Ctrl+S) writes a PNG to `~/Pictures/Screenshots`. Copy image (Ctrl+C) places PNG data on the clipboard. Save + copy (Ctrl+Enter) does both. Esc discards the capture. Requires grim, slurp, wl-clipboard, python3-pillow and python3-pyqt6. The editor uses the current palette and does not require Satty or Swappy.
 
 ### Optional Afterglow login
 
@@ -93,7 +93,7 @@ Update both installations with `bash update-desktop.sh` in each checkout. Use th
 
 **Login screen (optional, machine-wide).** After choosing an image, run `bash login-wallpaper.sh check`, then `bash login-wallpaper.sh enable` from either checkout as your regular user. This needs administrator approval once and publishes a JPEG of each selected picture for everyone who can see the machine, including before sign-in. Supports Plasma Login with the Image plugin and SDDM with the installed Kamikaze Afterglow theme. The helper updates the file on disk. A cached greeter may only refresh at the next boot. Run `bash login-wallpaper.sh disable` before uninstalling or changing the display manager. Never restart the display manager during a working session.
 
-**Audio.** Click the speaker beside any output slider to toggle that device. The highlighted speaker without waves means muted. Volume is preserved.
+**Audio mixer.** Applications with live playback streams appear under Devices, including muted and paused streams still exposed by PipeWire. Multiple streams from one app can have separate sliders. Click the speaker beside any output slider to toggle that device. The highlighted speaker without waves means muted. Volume is preserved.
 
 ## Spotify cassette
 

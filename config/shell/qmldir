@@ -14,3 +14,4 @@ Tape 1.0 Tape.qml
 ToggleRow 1.0 ToggleRow.qml
 VolumeSlider 1.0 VolumeSlider.qml
 VpnPanel 1.0 VpnPanel.qml
+CaptureOverlay 1.0 CaptureOverlay.qml

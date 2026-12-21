@@ -9,7 +9,7 @@ ColumnLayout {
     readonly property var order:[5,6,1,7,8,0,2,4,3]
     signal pick(int page)
     signal closeRequested()
-    readonly property var names:["System","Wi-Fi & network","Homelab","Quick actions","Proxmox","Music","Audio outputs","Bluetooth","Weather"]
+    readonly property var names:["System","Wi-Fi & network","Homelab","Quick actions","Proxmox","Music","Audio mixer","Bluetooth","Weather"]
     readonly property var glyphs:[0xf108,0xf1eb,0xf0ac,0xf013,0xf233,0xf001,0xf028,0xf293,0xf0c2]
     FontLoader { id:icons; source:Theme.iconFontUrl }
     spacing:12

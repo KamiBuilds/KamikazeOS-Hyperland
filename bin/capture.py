@@ -87,6 +87,64 @@ def export(image,save,copy,destination=None):
             results.append('Copy failed')
     return '  ·  '.join(results)
 
+def overlay(mode):
+    # A single private editing session. Only explicit exports leave the runtime directory.
+    def send(**data):
+        print(json.dumps(data),flush=True)
+    time.sleep(.25)
+    original=capture(mode)
+    if original is None:return
+    current=original
+    history=[]
+    redo=[]
+    with tempfile.TemporaryDirectory(prefix="kami-grab-",dir=os.environ.get("XDG_RUNTIME_DIR")) as folder:
+        def preview():
+            nonlocal revision
+            path=Path(folder)/f"{revision%2}.png"
+            revision+=1
+            current.save(path,compress_level=1)
+            send(url=path.as_uri(),w=current.width,h=current.height,undo=bool(history),redo=bool(redo))
+        revision=0
+        preview()
+        for line in sys.stdin:
+            msg=json.loads(line)
+            op=msg["op"]
+            if op=="cancel":return
+            if op=="retake":
+                time.sleep(.3+max(0,min(30,int(msg["delay"]))))
+                shot=capture(msg["mode"])
+                if shot is not None:
+                    current=original=shot
+                    history.clear()
+                    redo.clear()
+            elif op=="stroke":
+                points=[(max(0,min(current.width-1,int(x))),max(0,min(current.height-1,int(y)))) for x,y in msg["points"]]
+                stroke=(msg["tool"],msg["color"],max(1,min(48,int(msg["size"]))),points)
+                current=render(current,[stroke])
+                history.append(stroke)
+                redo.clear()
+            elif op=="undo" and history:
+                redo.append(history.pop())
+                current=render(original,history)
+            elif op=="redo" and redo:
+                history.append(redo.pop())
+                current=render(current,[history[-1]])
+            elif op in ("save","copy","both","as"):
+                dest=None
+                if op=="as":
+                    name=msg.get("name","").strip()
+                    if not name or Path(name).name!=name or name in (".",".."):
+                        send(error="Enter a PNG filename without folders.")
+                        continue
+                    dest=Path.home()/"Pictures"/"Screenshots"/(name if name.lower().endswith(".png") else name+".png")
+                result=export(current,op!="copy",op in ("copy","both"),dest)
+                if "failed" in result:
+                    send(error=result+" · Check filename or clipboard")
+                    continue
+                send(done=result)
+                return
+            preview()
+
 def edit(original):
     from PyQt6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QPushButton,
                                 QColorDialog,QFileDialog,QMessageBox,QSpinBox,QComboBox,QLabel)
@@ -281,6 +339,9 @@ def edit(original):
 if __name__=='__main__':
     os.umask(0o077)
     try:
+        if sys.argv[1]=="overlay":
+            overlay(sys.argv[2])
+            sys.exit(0)
         shot=capture(sys.argv[1])
         if shot is not None:edit(shot)
     except (OSError,subprocess.SubprocessError,ImportError):

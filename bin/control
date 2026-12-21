@@ -11,6 +11,7 @@ case "${1:-}" in
  files) exec python3 "$base/bin/find-files.py" ;;
  study) exec "$base/bin/study" ;;
  screenshot|screen)
+   if quickshell -p "$base/shell/shell.qml" ipc call dashboard capture "$1"; then exit 0; fi
    sleep .35
    exec python3 "$base/bin/capture.py" "$1" ;;
  lock) exec hyprlock --config "$base/hypr/hyprlock.conf" ;;

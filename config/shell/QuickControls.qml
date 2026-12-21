@@ -6,6 +6,7 @@ ColumnLayout {
     id:q
     property var desktopData:({audio:[],network:{wifi:false,wifiAvailable:false,ssid:"",bluetooth:false,btAvailable:false,devices:[]},media:{available:false,title:"Nothing playing",artist:"",art:"",playing:false,volume:0,position:0,length:0,player:""}})
     property string feedback:""
+    readonly property var mix:desktopData.audio.concat(desktopData.streams||[])
     signal command(var args)
     spacing:12
     required property int page
@@ -155,59 +156,73 @@ ColumnLayout {
     }
     ColumnLayout {
         visible:q.page===6; Layout.fillWidth:true; spacing:12
-    Text { text:"AUDIO OUTPUTS"; color:Theme.muted; font.pixelSize:11; font.letterSpacing:1.4 }
+    Text { text:"DEVICES"; color:Theme.muted; font.pixelSize:11; font.letterSpacing:1.4 }
     Text { visible:!q.desktopData.audio.length; text:"No audio outputs detected"; color:Theme.muted; font.pixelSize:12 }
     Repeater {
-        model:q.desktopData.audio
-        Rectangle {
-            id:sink
-            required property var modelData
-            Layout.fillWidth:true; implicitHeight:sinkBody.implicitHeight+18; radius:14; color:Theme.surface
-            ColumnLayout {
-                id:sinkBody
-                anchors.left:parent.left; anchors.right:parent.right; anchors.top:parent.top; anchors.margins:9; spacing:2
-                RowLayout {
-                    Layout.fillWidth:true
-                    Text { text:sink.modelData.label; color:Theme.fg; Layout.fillWidth:true; elide:Text.ElideRight; font.pixelSize:12; font.weight:Font.DemiBold }
-                    Pill { label:sink.modelData.default?"Default":"Use"; selected:sink.modelData.default; onClicked:q.command(["sink-default",sink.modelData.name]) }
-                }
-                RowLayout {
-                    Rectangle {
-                        implicitWidth:36; implicitHeight:36; radius:10
-                        color:sink.modelData.muted ? Theme.accent : soundHit.containsMouse ? Theme.border : Theme.panel
-                        Accessible.role:Accessible.Button
-                        Accessible.name:(sink.modelData.muted?"Unmute ":"Mute ")+sink.modelData.label
-                        Accessible.onPressAction:q.command(["sink-mute",sink.modelData.name])
-                        FontLoader { id:audioFont; source:Theme.iconFontUrl }
-                        Text {
-                            anchors.centerIn:parent; font.family:audioFont.name; font.pixelSize:24
-                            color:sink.modelData.muted?Theme.onAccent:Theme.accent
-                            text:String.fromCharCode(sink.modelData.muted?0xf026:sink.modelData.volume>45?0xf028:0xf027)
-                        }
-                        MouseArea {
-                            id:soundHit; property bool keyChoice:true; anchors.fill:parent
-                            hoverEnabled:true; cursorShape:Qt.PointingHandCursor
-                            onClicked:q.command(["sink-mute",sink.modelData.name])
-                        }
+        model:q.page===6 ? q.mix.length : 0
+        ColumnLayout {
+            required property int index
+            Layout.fillWidth:true; spacing:8
+            Text { visible:parent.index===q.desktopData.audio.length; text:"APPLICATIONS"; color:Theme.muted; font.pixelSize:11; font.letterSpacing:1.4 }
+            Rectangle {
+                id:sink
+                readonly property var modelData:q.mix[parent.index]||{ports:[],volume:0,label:"",name:""}
+                readonly property bool app:modelData.serial!==undefined
+                function mute(){q.command(app?["stream-mute",modelData.name,modelData.serial]:["sink-mute",modelData.name])}
+                Layout.fillWidth:true; implicitHeight:sinkBody.implicitHeight+18; radius:14; color:Theme.surface
+                ColumnLayout {
+                    id:sinkBody
+                    anchors.left:parent.left; anchors.right:parent.right; anchors.top:parent.top; anchors.margins:9; spacing:2
+                    RowLayout {
+                        Layout.fillWidth:true
+                        Text { text:sink.modelData.label; textFormat:Text.PlainText; color:Theme.fg; Layout.fillWidth:true; elide:Text.ElideRight; font.pixelSize:12; font.weight:Font.DemiBold }
+                        Pill { visible:!sink.app; label:sink.modelData.default?"Default":"Use"; selected:!!sink.modelData.default; onClicked:q.command(["sink-default",sink.modelData.name]) }
                     }
-                    VolumeSlider { Layout.fillWidth:true; level:sink.modelData.volume; onAdjusted:v=>q.command(["sink-volume",sink.modelData.name,String(v)]) }
-                    Text { text:sink.modelData.volume+"%"; color:Theme.fg; font.pixelSize:12 }
-                }
-                Flow {
-                    Layout.fillWidth:true; visible:sink.modelData.ports.length>1; spacing:4
-                    Repeater {
-                        model:sink.modelData.ports
-                        Pill {
-                            required property var modelData
-                            label:modelData.label.length>24?modelData.label.slice(0,22)+"…":modelData.label
-                            selected:sink.modelData.activePort===modelData.name
-                            onClicked:q.command(["sink-port",sink.modelData.name,modelData.name])
+                    Text {
+                        visible:sink.app && !!text; Layout.fillWidth:true; elide:Text.ElideRight
+                        textFormat:Text.PlainText; color:Theme.muted; font.pixelSize:11
+                        text:sink.app ? (sink.modelData.paused?"Paused   ·   ":"")+(sink.modelData.title||"Stream "+sink.modelData.name) : ""
+                    }
+                    RowLayout {
+                        Rectangle {
+                            implicitWidth:36; implicitHeight:36; radius:10
+                            color:sink.modelData.muted ? Theme.accent : soundHit.containsMouse ? Theme.border : Theme.panel
+                            Accessible.role:Accessible.Button
+                            Accessible.name:(sink.modelData.muted?"Unmute ":"Mute ")+sink.modelData.label
+                            Accessible.onPressAction:sink.mute()
+                            FontLoader { id:audioFont; source:Theme.iconFontUrl }
+                            Text {
+                                anchors.centerIn:parent; font.family:audioFont.name; font.pixelSize:24
+                                color:sink.modelData.muted?Theme.onAccent:Theme.accent
+                                text:String.fromCharCode(sink.modelData.muted?0xf026:sink.modelData.volume>45?0xf028:0xf027)
+                            }
+                            MouseArea {
+                                id:soundHit; property bool keyChoice:true; anchors.fill:parent
+                                hoverEnabled:true; cursorShape:Qt.PointingHandCursor
+                                onClicked:sink.mute()
+                            }
+                        }
+                        VolumeSlider { Layout.fillWidth:true; targetKey:sink.modelData.name+"/"+(sink.modelData.serial||""); level:sink.modelData.volume; available:!sink.app||!!sink.modelData.writable
+                            onAdjusted:v=>q.command(sink.app?["stream-volume",sink.modelData.name,sink.modelData.serial,String(v)]:["sink-volume",sink.modelData.name,String(v)]) }
+                        Text { text:sink.modelData.volume+"%"; color:Theme.fg; font.pixelSize:12 }
+                    }
+                    Flow {
+                        Layout.fillWidth:true; visible:!sink.app && sink.modelData.ports.length>1; spacing:4
+                        Repeater {
+                            model:sink.modelData.ports||[]
+                            Pill {
+                                required property var modelData
+                                label:modelData.label.length>24?modelData.label.slice(0,22)+"…":modelData.label
+                                selected:sink.modelData.activePort===modelData.name
+                                onClicked:q.command(["sink-port",sink.modelData.name,modelData.name])
+                            }
                         }
                     }
                 }
             }
         }
     }
+    Text { visible:!(q.desktopData.streams||[]).length; text:"Applications appear here when they play audio."; color:Theme.muted; font.pixelSize:12; wrapMode:Text.Wrap; Layout.fillWidth:true }
     }
     Text { text:q.feedback; visible:text.length>0; color:Theme.muted; wrapMode:Text.Wrap; Layout.fillWidth:true; font.pixelSize:11 }
 }

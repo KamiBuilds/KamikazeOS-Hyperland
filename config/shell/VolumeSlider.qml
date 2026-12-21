@@ -4,6 +4,8 @@ import QtQuick.Layouts
 import "."
 Item {
     id:root
+    property string targetKey:""
+    onTargetKeyChanged:delay.stop()
     property bool keyChoice:available
     function nudge(direction) {
         pending=Math.min(maximum,Math.max(0,(delay.running?pending:level)+direction*5))

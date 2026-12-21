@@ -8,11 +8,12 @@ export XDG_CONFIG_HOME="$HOME/.config"
 mkdir -p "$HOME/.config/kamikazeos"
 cp -r bin "$HOME/.config/kamikazeos/"
 echo lua > "$HOME/.config/kamikazeos/config-format"
-for x in hyprctl firefox packettracer grim slurp wl-copy python3;do
+for x in quickshell hyprctl firefox packettracer grim slurp wl-copy python3;do
 cat > "$temp/$x" <<'MOCK'
 #!/bin/bash
 echo "$(basename "$0") $*" >> "$LOG"
 case "$(basename "$0")" in
+quickshell) exit "${QS_FAIL:-0}";;
 hyprctl) echo '{"id":5}';;
 python3) if [[ $1 == -c ]];then exec /usr/bin/python3 "$@";fi;;
 slurp) echo '20,25 300x200';;
@@ -24,6 +25,11 @@ done
 bin/control study
 bin/control screenshot
 bin/control screen
+grep -q 'ipc call dashboard capture screenshot' "$LOG"
+grep -q 'ipc call dashboard capture screen' "$LOG"
+if grep -q 'capture.py' "$LOG";then exit 1;fi
+QS_FAIL=1 bin/control screenshot
+QS_FAIL=1 bin/control screen
 bin/control files
 grep -q 'firefox --new-window' "$LOG"
 grep -q packettracer "$LOG"

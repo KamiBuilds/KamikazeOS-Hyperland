@@ -107,6 +107,11 @@ Scope {
     }
     Timer { interval:900000; repeat:true; triggeredOnStart:true; running:root.opened&&root.tab===8; onTriggered:if(!weatherJob.running)weatherJob.running=true }
     IpcHandler {
+        function capture(mode:string): void {
+            root.opened=false
+            chooser.visible=false
+            grab.start(mode)
+        }
         function notify(message:string): void { root.toastMessage=message; expiry.restart() }
         target:"dashboard"
         function toggle(): void { if(chooser.visible)chooser.visible=false;else root.toggle(null) }
@@ -118,6 +123,20 @@ Scope {
             Qt.callLater(()=>{if(root.navigating)navPane.forceActiveFocus()})
         }
         function walls(): void { root.openWalls(null) }
+    }
+    PanelWindow {
+        id:shotPanel
+        visible:grab.shown
+        anchors { left:true;right:true;top:true;bottom:true }
+        color:"transparent"
+        exclusionMode:ExclusionMode.Ignore
+        WlrLayershell.namespace:"kami-capture"
+        WlrLayershell.layer:WlrLayer.Overlay
+        WlrLayershell.keyboardFocus:visible?WlrKeyboardFocus.Exclusive:WlrKeyboardFocus.None
+        CaptureOverlay {
+            id:grab; anchors.fill:parent
+            onMessage:text=>{root.toastMessage=text;expiry.restart()}
+        }
     }
     Process {
         id:wallIndex

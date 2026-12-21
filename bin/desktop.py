@@ -13,6 +13,32 @@ def volume(v):
     n=float(v)
     if not math.isfinite(n): raise ValueError("Invalid volume")
     return str(max(0,min(100,round(n))))+"%"
+def level(row):
+    levels=[]
+    for channel in (row.get("volume") or {}).values():
+        try:
+            value=float(channel["value_percent"].rstrip("%"))
+            if math.isfinite(value):levels.append(value)
+        except (KeyError,ValueError,TypeError,AttributeError):pass
+    return round(sum(levels)/len(levels)) if levels else 0
+
+def streams():
+    try: rows=json.loads(run(["pactl","-f","json","list","sink-inputs"]))
+    except ValueError:return []
+    out=[]
+    for row in rows if isinstance(rows,list) else []:
+        if not isinstance(row,dict):continue
+        index=str(row.get("index",""))
+        if not re.fullmatch("[0-9]+",index):continue
+        props=row.get("properties") or {}
+        label=props.get("application.name") or props.get("application.process.binary") or props.get("node.name") or "Audio stream "+index
+        title=props.get("media.name") or ""
+        out.append(dict(name=index,label=str(label),title=str(title) if title!=label else "",
+                        serial=str(props.get("object.serial") or row.get("client") or index),
+                        muted=bool(row.get("mute")),paused=bool(row.get("corked")),
+                        volume=level(row),writable=bool(row.get("volume")) and row.get("volume_writable",True)))
+    return out
+
 def audio():
     try: sinks=json.loads(run(["pactl","-f","json","list","sinks"]))
     except ValueError:sinks=[]
@@ -22,16 +48,12 @@ def audio():
         if not isinstance(s,dict):continue
         name=s.get("name","")
         if not name:continue
-        channels=s.get("volume",{}); levels=[]
-        for ch in channels.values():
-            try:levels.append(float(ch["value_percent"].rstrip("%")))
-            except (KeyError,ValueError,TypeError):pass
         ports=s.get("ports",[])
         if isinstance(ports,dict):ports=[{"name":k,**v} for k,v in ports.items() if isinstance(v,dict)]
         ports=[{"name":x.get("name",""),"label":x.get("description",x.get("name",""))} for x in ports if isinstance(x,dict) and x.get("name") and x.get("availability") not in ("not available","no")]
         active=s.get("active_port","")
         if isinstance(active,dict):active=active.get("name","")
-        out.append({"ports":ports,"activePort":active,"name":name,"label":s.get("description",name),"volume":round(sum(levels)/len(levels)) if levels else 0,"muted":bool(s.get("mute",False)),"default":name==default})
+        out.append({"ports":ports,"activePort":active,"name":name,"label":s.get("description",name),"volume":level(s),"muted":bool(s.get("mute",False)),"default":name==default})
     return out
 def network():
     wifi=run(["nmcli","radio","wifi"])
@@ -59,17 +81,25 @@ def media():
     art=values[2] if values[2].startswith(("https://","file://")) else ""
     return {"available":True,"title":values[0] or "Unknown track","artist":values[1],"art":art,"playing":q("status")=="Playing","volume":round(num(q("volume"))*100),"position":num(q("position")),"length":num(values[3])/1e6,"player":p}
 def state():
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        a=pool.submit(audio); n=pool.submit(network); m=pool.submit(media)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        inputs=pool.submit(streams); a=pool.submit(audio); n=pool.submit(network); m=pool.submit(media)
         runtime=os.environ.get("XDG_RUNTIME_DIR","")
         signature=os.environ.get("HYPRLAND_INSTANCE_SIGNATURE","")
         game=bool(runtime and signature and (pathlib.Path(runtime)/("kamikaze-game-"+signature)).is_file())
-        return {"audio":a.result(),"network":n.result(),"media":m.result(),"gameMode":game}
+        return {"streams":inputs.result(),"audio":a.result(),"network":n.result(),"media":m.result(),"gameMode":game}
 def dispatch(args):
     if not args:return 1
     cmd=args[0]
     if cmd=="wifi" and len(args)==2 and args[1] in ("on","off"):return action(["nmcli","radio","wifi",args[1]])
     if cmd=="bluetooth" and len(args)==2 and args[1] in ("on","off"):return action(["bluetoothctl","power",args[1]])
+    if cmd in ("stream-mute","stream-volume") and len(args)>=3:
+        item=next((x for x in streams() if (x["name"],x["serial"])==tuple(args[1:3])),None)
+        if not item:return 1
+        if cmd=="stream-mute" and len(args)==3:
+            return action(["pactl","set-sink-input-mute",item["name"],"toggle"])
+        if cmd=="stream-volume" and len(args)==4 and item["writable"]:
+            return action(["pactl","set-sink-input-volume",item["name"],volume(args[3])])
+        return 1
     if cmd in ("sink-volume","sink-mute","sink-default","sink-port"):
         if len(args)<2:return 1
         sink=next((s for s in audio() if s["name"]==args[1]),None)
