@@ -7,5 +7,6 @@
  "yoru":{"label":"Yoru · Crimson War","wallpaper":"yoru.jpg","accent":"#fc6676","bg":"#14090d","panel":"#221017","surface":"#3b1720","border":"#77303c","fg":"#ffe6e9","muted":"#d0a1a8","on":"#260b11"},
  "castle":{"label":"Castle · Moss Valley","wallpaper":"castle.jpg","accent":"#c2ce95","bg":"#151813","panel":"#21251c","surface":"#303629","border":"#525d44","fg":"#f8f5de","muted":"#b6bba3","on":"#151b10"},
  "alley":{"label":"Alley · After the Rain","wallpaper":"alley.jpg","accent":"#ffb1ab","bg":"#151520","panel":"#1e1e2d","surface":"#323348","border":"#53536b","fg":"#f8eff2","muted":"#bbb9d1","on":"#29171e"},
- "byakko":{"label":"Byakko · White Tiger","wallpaper":"byakko.jpg","accent":"#ffca99","bg":"#101c29","panel":"#192b3e","surface":"#263e54","border":"#486984","fg":"#fff4de","muted":"#b5cedc","on":"#241d17"}
+ "byakko":{"label":"Byakko · White Tiger","wallpaper":"byakko.jpg","accent":"#ffca99","bg":"#101c29","panel":"#192b3e","surface":"#263e54","border":"#486984","fg":"#fff4de","muted":"#b5cedc","on":"#241d17"},
+ "cobalt":{"label":"Cobalt · Golden Hour","wallpaper":"cobalt.jpg","accent":"#ffca21","bg":"#08131e","panel":"#0a2235","surface":"#103b57","border":"#276789","fg":"#fff5ea","muted":"#a3c6d9","on":"#10151b"}
 }
