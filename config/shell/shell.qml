@@ -190,15 +190,26 @@ Scope {
             }
             DropArea {
                 anchors.fill:parent
+                function pictureUrl(drop) {
+                    // A linked image may carry the post URL and the actual image source.
+                    const html=drop.hasHtml ? String(drop.html) : ""
+                    const img=html.match(/<img\b[^>]*?\ssrc\s*=\s*["'](https:\/\/[^"']+)["']/i)
+                    if (img) return img[1].replace(/&amp;/gi,"&")
+                    if (drop.hasUrls && drop.urls.length) return String(drop.urls[0])
+                    return String(drop.text||"").trim().split(/\r?\n/)[0]
+                }
                 onDropped: drop=>{
-                    let url=drop.hasUrls?String(drop.urls[0]):String(drop.text||"").trim()
-                    if (/^(file:\/\/|https:\/\/)/.test(url)) {
+                    const url=pictureUrl(drop)
+                    if (url.length<=16384 && (/^https:\/\//i.test(url) || (drop.hasUrls && /^file:\/\//.test(url)))) {
                         Quickshell.execDetached(["python3",root.base+"/bin/feedback.py",url])
                         drop.accept(Qt.CopyAction)
+                    } else {
+                        root.toastMessage="Drag an image file or direct HTTPS image"
+                        expiry.restart()
                     }
                 }
                 Rectangle { anchors.fill:parent; visible:parent.containsDrag; color:Theme.accent; radius:18
-                    Text { anchors.centerIn:parent; text:"Drop to save wallpaper"; color:Theme.onAccent }
+                    Text { anchors.centerIn:parent; text:"Drop to save to Pictures"; color:Theme.onAccent }
                 }
             }
         }

@@ -106,7 +106,7 @@ From the repository folder run `bash update-desktop.sh` after pulling changes on
 
 Open the cloud icon for [Open-Meteo](https://open-meteo.com/) weather. The forecast defaults to Den Haag and refreshes on opening and every 15 minutes while visible. Run `python3 ~/.config/kamikazeos/bin/weather.py "Rotterdam"` to save the first matching city locally, then click Refresh. City search sends the name to Open-Meteo and forecasts send coordinates. No GPS lookup.
 
-Drop a local image or direct HTTPS image on the rail to import it into the carousel without opening the gallery. Imports are stored as JPEG under `~/.config/kamikazeos/wallpapers`. Quickshell confirmations expire after two seconds.
+Drag an image from Firefox or a local folder onto the top bar to save it to your system Pictures folder (usually `~/Pictures`). The original bytes are preserved and duplicate names get a number. The confirmation disappears after two seconds. The wallpaper carousel stays separate. If a site only provides a post link, open the image in its own tab and drag it from there. Remote images require direct public HTTPS access. Limit 32 MiB and 40 megapixels.
 
 Open **Homelab → Edit servers**. Enter each full HTTP or HTTPS address, enable its checkbox and save. Use trusted LAN or VPN addresses without credentials. Checks run on opening Homelab, every 30 seconds while visible and on Refresh. Up means 2xx. Redirects and login challenges get their own labels. Down indicates 5xx or connection failure from this laptop. TLS and other client errors are shown separately. Requests use HEAD with GET fallback for 405 and 501, without following redirects. No private addresses ship in the repository.
 
