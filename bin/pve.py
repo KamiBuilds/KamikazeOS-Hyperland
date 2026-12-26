@@ -44,13 +44,13 @@ def setup():
     old=read()
     if 'error' in old and old['error']!='Setup':raise ValueError(old['error'])
     print('  Enter keeps a saved value. Ctrl+C cancels.\n')
-    url=ui.ask('HTTPS server',old.get('url',''))
+    url=ui.hidden('HTTPS server',old.get('url',''))
     try:endpoint(url)
     except ValueError:raise ValueError('Use https://hostname:8006 without a path.') from None
     token=ui.ask('Token ID  ·  user@realm!name',old.get('id',''))
     if '!' not in token or '@' not in token.split('!')[0]:
         raise ValueError('Use the full API token ID, such as kami@pve!desktop.')
-    ca=ui.ask('CA file  ·  optional, - for system trust',old.get('ca',''))
+    ca=ui.hidden('CA file  ·  optional, - for system trust',old.get('ca',''))
     ca='' if ca=='-' else os.path.expanduser(ca)
     if old.get('secret'):print('  Leave the secret blank to reuse it for unchanged settings.')
     c=with_saved_secret(old,dict(url=url,id=token,ca=ca,secret=ui.secret()))

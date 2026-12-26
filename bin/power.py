@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json,re,sys,ssl,http.client,os
 import pve,subprocess
+import ssh_privacy
 TARGETS=pve.FILE.with_name('ssh.json')
 def target_id(g):return json.dumps(key(g))
 def targets():
@@ -58,7 +59,7 @@ def ssh_prompt(g=None):
             with open(marker,'x'):pass
         except FileNotFoundError:pass  # slow startup after launcher timeout
     while True:
-        host=ui.ask('SSH',default)
+        host=ui.hidden('SSH',default)
         if host=='-' and remember:
             if c!=pve.read():raise ValueError('Settings changed.')
             data=targets()
@@ -78,8 +79,8 @@ def ssh_prompt(g=None):
         if not valid(host):raise ValueError('Invalid saved SSH destination.')
     if g and g['status']!='running':
         return 'Target saved. Start the guest to connect.' if remember else 'Guest is stopped.'
-    print('  Connecting to '+host+'…\n',flush=True)
-    status=subprocess.call(ssh_command(host))
+    print('  Connecting…\n',flush=True)
+    status=ssh_privacy.connect(ssh_command(host))
     if status:raise ValueError('SSH exited with status '+str(status)+'. Check the message above.')
 
 def unresolved_label(address, guest, username):
@@ -132,12 +133,19 @@ def guest_login(vmid):
         if len(ips)==1:
             address=ips[0]+sep+port
         else:
-            if ips:print('  Guest addresses: '+', '.join(ips))
+            if ips:print('  Multiple addresses. Enter the trusted destination privately.')
             else:print('  No IP returned. Check the guest network in Proxmox.')
-            address=ui.ask('Guest host or IP[:port]')
+            address=ui.hidden('Guest host or IP[:port]')
             if not address:raise ValueError('No destination selected.')
             if ':' not in address:address+=sep+port
     if c!=pve.read():raise ValueError('Settings changed. Select the guest again.')
+    if guest['kind']=='lxc' and username!='kamiops':
+        try: override=TARGETS.with_name('lxc-port').read_text().strip()
+        except FileNotFoundError: override=''
+        if override and (':' not in address or address.endswith(':22')):
+            if not re.fullmatch('[1-9][0-9]{0,4}',override) or int(override)>65535:
+                raise ValueError('Invalid LXC port setting.')
+            address=address.split(':')[0]+':'+override
     return username+'@'+address
 
 
@@ -153,12 +161,13 @@ def ssh_menu():
         try:
             with open(marker,'x'):pass
         except FileNotFoundError:pass
-    print('  Guest ID, saved name or user@host[:port]')
+    print('  Guest ID or saved name · /host for private address entry')
     print('  /import   import guests     /edit ID   change destination')
     print('  Ctrl+C    clear prompt      /quit      close Kitty')
     while True:
         try:
             value=ui.ask('Guest ID')
+            if value=='/host':value=ui.hidden('SSH destination')
             if not value:continue
             if value in ('/quit','exit','quit'):return
             if value=='/import':
@@ -173,16 +182,8 @@ def ssh_menu():
             if host.split('@')[-1].split(':')[0].isdigit():
                 raise ValueError('Enter a saved guest ID or a complete address.')
             command=ssh_command(host)
-            print('  Connecting to '+host+'…',flush=True)
-            # OpenSSH owns the interactive tty. An interrupt during login must
-            # never kill the launcher or leave a second reader on the tty.
-            with subprocess.Popen(command) as child:
-                while True:
-                    try:
-                        status=child.wait()
-                        break
-                    except KeyboardInterrupt:
-                        continue
+            print('  Connecting…',flush=True)
+            status=ssh_privacy.connect(command)
             print('  Disconnected.' if not status else '  SSH exited with status '+str(status))
         except KeyboardInterrupt:
             print('\n  Cleared. Use /quit to close.')

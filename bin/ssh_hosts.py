@@ -120,20 +120,20 @@ def sync(c, guests, ids=()):
         i=str(g['vmid'])
         saved=original.get(power.target_id(g))
         pending[i]=saved or (users[g['kind']]+ips[0]+(suffix if g['kind']=='lxc' else '') if len(ips)==1 else '')
-        if len(ips)>1:source='choose '+' / '.join(ips)
-        notes[i]=('saved' + (' · now '+' / '.join(ips) if ips and saved.split('@')[-1].split(':')[0] not in ips else '')) if saved else source
+        if len(ips)>1:source='multiple · enter manually'
+        notes[i]='saved' if saved else source
     while True:
         ui.header('SSH   /   REVIEW')
         for g in rows:
             i=str(g['vmid'])
-            print(f"  {i:>4}  {ui.clean(g['name']):<17} {ui.clean(pending[i]) or '—':<24} {notes[i]}")
+            print(f"  {i:>4}  {ui.clean(g['name']):<17} {'• hidden' if pending[i] else '—':<24} {notes[i]}")
         if missing:print('  Not visible to this token: '+', '.join(missing))
         print('\n  Type an ID to edit its user@host[:port] or SSH alias.')
         print('  s saves filled rows. Ctrl+C cancels. Existing entries are kept.')
         choice=ui.ask('ID or s')
         if choice=='s':break
         if choice not in pending:continue
-        value=ui.ask('Address (- to skip)',pending[choice])
+        value=ui.hidden('Address (- to skip)',pending[choice])
         if value=='-':value=''
         if value and not power.valid(value):
             ui.ask('Invalid target. Press Enter to return')

@@ -17,6 +17,14 @@ def ask(label,default=''):
     hint='  \033[36m['+clean(default)+']\033[0m' if default else ''
     return input('  '+label+hint+'  \033[1;36m❯ \033[0m').strip() or default
 
+def hidden(label,default=''):
+    with warnings.catch_warnings():
+        warnings.simplefilter('error',getpass.GetPassWarning)
+        try:
+            hint=' [saved]' if default else ''
+            return getpass.getpass('  '+label+hint+' (hidden) ❯ ').strip() or default
+        except getpass.GetPassWarning:raise ValueError('A private terminal is required.') from None
+
 def secret():
     with warnings.catch_warnings():
         warnings.simplefilter('error',getpass.GetPassWarning)
