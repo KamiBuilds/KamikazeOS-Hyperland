@@ -118,7 +118,7 @@ def guest_login(vmid):
     saved=targets().get(target_id(guest),'')
     user,_,address=saved.rpartition('@')
     print('  '+ui.clean(guest['name'])+' · '+guest['kind'].upper()+' '+vmid)
-    username=ui.ask('Username (case-sensitive)',user or ('kami' if guest['kind']=='lxc' else ''))
+    username=ui.ask('Username (case-sensitive)') or user or ('kami' if guest['kind']=='lxc' else '')
     if not re.fullmatch('[a-zA-Z0-9_][a-zA-Z0-9_.-]*',username):
         raise ValueError('Enter the login name inside this guest.')
     try:
