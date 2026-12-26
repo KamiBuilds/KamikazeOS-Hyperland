@@ -82,6 +82,28 @@ def ssh_prompt(g=None):
     status=subprocess.call(ssh_command(host))
     if status:raise ValueError('SSH exited with status '+str(status)+'. Check the message above.')
 
+def unresolved_label(address, guest, username):
+    """Only fall back for an unresolvable guest label, never a custom route."""
+    import socket
+    label=address.partition(':')[0]
+    if not label or label.casefold()!=guest['name'].casefold():
+        return False
+    cmd=ssh_command(username+'@'+address)
+    cfg=subprocess.run(['ssh','-G',*cmd[1:]],capture_output=True,text=True,timeout=5)
+    if cfg.returncode:
+        return False
+    options=dict(line.split(' ',1) for line in cfg.stdout.splitlines() if ' ' in line)
+    if options.get('hostname','').casefold()!=label.casefold():
+        return False
+    if any(options.get(k,'none')!='none' for k in ('proxycommand','proxyjump')):
+        return False
+    try:
+        socket.getaddrinfo(label,None)
+    except socket.gaierror as exc:
+        return exc.errno==socket.EAI_NONAME
+    return False
+
+
 def guest_login(vmid):
     """Resolve the current guest, then let OpenSSH handle authentication."""
     import prompt_ui as ui
@@ -95,16 +117,26 @@ def guest_login(vmid):
     saved=targets().get(target_id(guest),'')
     user,_,address=saved.rpartition('@')
     print('  '+ui.clean(guest['name'])+' · '+guest['kind'].upper()+' '+vmid)
-    username=ui.ask('Username',user)
+    username=ui.ask('Username (case-sensitive)',user or ('kami' if guest['kind']=='lxc' else ''))
     if not re.fullmatch('[a-zA-Z0-9_][a-zA-Z0-9_.-]*',username):
         raise ValueError('Enter the login name inside this guest.')
-    if not address:
+    try:
+        fallback=unresolved_label(address,guest,username)
+    except subprocess.TimeoutExpired:
+        raise ValueError('SSH configuration lookup timed out.')
+    if fallback:
+        print('  Saved name does not resolve. Looking up the guest IP in Proxmox.')
+    if not address or fallback:
+        _,sep,port=address.partition(':')
         ips,_=ssh_hosts.discover(c,guest)
         if len(ips)==1:
-            address=ips[0]
+            address=ips[0]+sep+port
         else:
             if ips:print('  Guest addresses: '+', '.join(ips))
+            else:print('  No IP returned. Check the guest network in Proxmox.')
             address=ui.ask('Guest host or IP[:port]')
+            if not address:raise ValueError('No destination selected.')
+            if ':' not in address:address+=sep+port
     if c!=pve.read():raise ValueError('Settings changed. Select the guest again.')
     return username+'@'+address
 
