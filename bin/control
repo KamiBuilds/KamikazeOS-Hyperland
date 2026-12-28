@@ -21,7 +21,7 @@ case "${1:-}" in
    if quickshell -p "$base/shell/shell.qml" ipc call dashboard capture "$1"; then exit 0; fi
    sleep .35
    exec python3 "$base/bin/capture.py" "$1" ;;
- lock) exec hyprlock --config "$base/hypr/hyprlock.conf" ;;
+ lock) exec bash "$base/hypr/lock-actions.sh" run ;;
  game)
    # Toggle only visual effects for the current session; reload restores defaults.
    if [[ -f "$XDG_RUNTIME_DIR/kamikaze-game-${HYPRLAND_INSTANCE_SIGNATURE}" ]]; then

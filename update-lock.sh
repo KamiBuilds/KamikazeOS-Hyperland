@@ -9,6 +9,22 @@ base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home()/".config")
 dest = base/"kamikazeos/hypr/hyprlock.conf"
 if not dest.is_file() or dest.is_symlink():
     raise SystemExit("Expected an installed KamikazeOS Hyprlock configuration.")
+control = dest.parent.parent/"bin/control"
+before = 'exec hyprlock --config "$base/hypr/hyprlock.conf"'
+after = 'exec bash "$base/hypr/lock-actions.sh" run'
+if control.is_symlink() or not control.is_file():
+    raise SystemExit("Missing installed lock shortcut.")
+body = control.read_text()
+if before not in body and after not in body:
+    raise SystemExit("Custom lock shortcut found. Keeping your configuration.")
+def replace_file(path, data, mode):
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as tmp:
+        tmp.write(data)
+        os.fchmod(tmp.fileno(), mode)
+    os.replace(tmp.name, path)
+replace_file(dest.parent/"lock-actions.sh", Path("config/hypr/lock-actions.sh").read_text(), 0o700)
+if before in body:
+    replace_file(control, body.replace(before, after, 1), control.stat().st_mode & 0o777)
 old = dest.read_text()
 new = Path("config/hypr/hyprlock.conf").read_text()
 for key in ("path", "color", "outer_color", "inner_color", "font_color"):
