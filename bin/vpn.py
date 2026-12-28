@@ -55,7 +55,79 @@ def command(args):
         if row and row['up']==(args[0]=='down'):
             return ['nmcli','--ask','connection',args[0],'uuid',row['uid']]
     raise ValueError()
+HOMELAB = '192.168.2.0/24'
+
+
+def homelab_route(peer_ip):
+    """Check the local routing table without probing a host or exposing peer data."""
+    try:
+        devices = json.loads(query('ip', '-j', '-4', 'address', 'show'))
+        routes = json.loads(query('ip', '-j', '-4', 'route', 'show', 'table', 'all'))
+        devices = {d['ifname'] for d in devices
+                   if any(a.get('local') == peer_ip for a in d.get('addr_info', []))}
+        if not devices:
+            return 'Route unknown'
+        if any(r.get('dst') == HOMELAB and r.get('dev') in devices for r in routes):
+            return 'Route installed'
+        return 'Route missing'
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return 'Route unknown'
+
+
+def nb_result(status, action='', notice='', route=''):
+    return dict(status=status, action=action, notice=notice, route=route, network=HOMELAB)
+
+
+def nb_status(cli):
+    try:
+        result = subprocess.run([cli, 'status', '--json'], timeout=4, capture_output=True,
+                                stdin=subprocess.DEVNULL, text=True, errors='replace')
+        if 'permission denied' in result.stderr.lower():
+            return nb_result('Access denied', notice='Check local NetBird service permissions.')
+        data = json.loads(result.stdout)
+        phase = str(data.get('daemonStatus') or data.get('daemonState') or '').lower()
+        if phase in ('needslogin', 'loginfailed', 'sessionexpired'):
+            return nb_result('Sign in required', 'up', 'Continue in your browser.')
+        if phase in ('idle', 'disconnected', 'down'):
+            return nb_result('Disconnected', 'up')
+        if phase in ('connecting', 'reconnecting'):
+            return nb_result('Connecting', 'down')
+        peer = str(data.get('netbirdIp') or '').split('/')[0]
+        if phase == 'connected' or (not phase and peer and (data.get('management') or {}).get('connected') is True):
+            return nb_result('Connected', 'down', route=homelab_route(peer) if peer else 'Route unknown')
+        if not phase and not peer and (data.get('management') or {}).get('connected') is False:
+            return nb_result('Disconnected', 'up')
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        pass
+    return nb_result('Unavailable', notice='Check the NetBird service with netbird status.')
+
+
+def netbird(op):
+    cli = shutil.which('netbird')
+    if not cli:
+        return nb_result('Not installed', notice='Install the NetBird client on this laptop.')
+    message = ''
+    if op in ('up', 'down'):
+        try:
+            # The daemon owns the profile and opens SSO if required. Never log its output.
+            result = subprocess.run([cli, op], stdin=subprocess.DEVNULL, capture_output=True,
+                                    timeout=100 if op == 'up' else 12)
+            if result.returncode:
+                message = 'Run netbird '+op+' in Kitty to check access or sign in.'
+        except (OSError, subprocess.SubprocessError):
+            message = 'Request timed out or failed. Check netbird status.'
+    elif op != 'status':
+        raise ValueError('Invalid NetBird action')
+    current = nb_status(cli)
+    if message:
+        current['notice'] = message
+    return current
+
+
 def main(args):
+    if len(args)==2 and args[0]=='netbird':
+        print(json.dumps(netbird(args[1])))
+        return
     if args==['state']:print(json.dumps(state()));return
     if args==['setup']:
         import prompt_ui

@@ -137,6 +137,12 @@ Study uses the same launcher and opens Firefox on desktop 5. Check detection wit
 
 [Connect Spotify and Proxmox step by step](docs/SETUP.md)
 
+## NetBird in Wi-Fi & Network
+
+Install the NetBird client on the laptop and enroll it once with `netbird up`. The routing peer on your home server has a separate identity. Use the same NetBird account or organization. The dashboard reuses the laptop daemon's profile, without collecting setup keys or changing sudo rules. Follow the browser prompt if the session expires.
+
+Open **Wi-Fi & Network → NetBird** to connect or disconnect. The card refreshes every five seconds while visible. **Route installed** means the laptop has an IPv4 route for `192.168.2.0/24` on its NetBird interface. SSH still depends on NetBird access policies and the guest firewall. For a different subnet, change `HOMELAB` in `bin/vpn.py` before updating. If the route is missing, verify that the laptop is included in the network's distribution group and that the route is selected in NetBird. Cisco and NetworkManager profiles remain independent.
+
 ## Bluetooth devices
 
 Open the Bluetooth tab, turn Bluetooth on and expand **Devices**. Discovery runs for 15 seconds. Choose **Pair** on a nearby device or **Connect** on a saved one. Compare codes on both devices before confirming. For a keyboard, type the displayed code on the keyboard itself and press Enter. Battery level appears when BlueZ reports it. Use **Disconnect** to keep a pairing, or **× → Forget** to remove it. Select the connected headphones under Audio outputs if needed.

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Io
 import "."
 ColumnLayout {
     id:v
@@ -16,6 +17,108 @@ ColumnLayout {
     readonly property int count:profiles.filter(p=>p.up).length
     signal execute(var args)
     spacing:12
+    // Independent of the Cisco/NetworkManager job, which closes the dashboard.
+    property var bird: ({status:"Checking…"})
+    property string birdTask: ""
+    property string birdError: ""
+    property string birdQueue: ""
+    function runBird(op) {
+        if (birdJob.running || birdTask) {
+            if (birdTask === "status" && op !== "status") birdQueue = op
+            return
+        }
+        if (op !== "status") birdError = ""
+        birdTask = op
+        birdJob.command = ["python3", "-B", Theme.base+"/bin/vpn.py", "netbird", op]
+        birdJob.running = true
+    }
+    Process {
+        id: birdJob
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const state = JSON.parse(text)
+                    if (v.birdTask !== "status" && state.notice) v.birdError = state.notice
+                    if (state.status !== v.bird.status && v.birdTask === "status") v.birdError = ""
+                    v.bird = state
+                } catch(e) { v.bird = {status:"Unavailable", notice:"Check the VPN helper."} }
+            }
+        }
+        onExited: {
+            v.birdTask = ""
+            if (v.birdQueue) Qt.callLater(()=>{
+                const op = v.birdQueue
+                v.birdQueue = ""
+                if (v.bird.action === op) v.runBird(op)
+            })
+        }
+    }
+    Timer {
+        interval: 5000; running: v.visible; triggeredOnStart: true; repeat: true
+        onTriggered: v.runBird("status")
+    }
+    Rectangle {
+        Layout.fillWidth:true; implicitHeight:nbBody.implicitHeight+32
+        radius:23; color:Theme.surface
+        readonly property bool online:v.bird.status==="Connected"
+        readonly property bool busy:v.birdTask==="up" || v.birdTask==="down"
+        id:nbCard
+        border.color:online ? Theme.accent : Theme.border
+        ColumnLayout {
+            id:nbBody
+            anchors.left:parent.left; anchors.right:parent.right; anchors.top:parent.top
+            anchors.margins:16; spacing:11
+            RowLayout {
+                spacing:12
+                Rectangle {
+                    implicitWidth:46; implicitHeight:46; radius:15; color:Theme.panel
+                    Canvas {
+                        anchors.centerIn:parent; width:30; height:30
+                        property color ink:Theme.accent
+                        onInkChanged:requestPaint()
+                        onPaint:{
+                            const c=getContext("2d")
+                            c.clearRect(0,0,30,30)
+                            c.strokeStyle=ink; c.fillStyle=ink; c.lineWidth=1.8
+                            c.beginPath(); c.moveTo(5,16); c.lineTo(22,6); c.lineTo(18,24); c.closePath(); c.stroke()
+                            for (const p of [[5,16],[22,6],[18,24]]) {
+                                c.beginPath(); c.arc(p[0],p[1],3.7,0,Math.PI*2); c.fill()
+                            }
+                        }
+                    }
+                }
+                ColumnLayout {
+                    Layout.fillWidth:true; spacing:3
+                    Text { text:"NetBird"; color:Theme.fg; font.bold:true; font.pixelSize:18 }
+                    Text {
+                        Layout.fillWidth:true; elide:Text.ElideRight; color:Theme.muted; font.pixelSize:12
+                        text:"Homelab"+(v.bird.network?"  ·  "+v.bird.network:"")
+                    }
+                }
+                Pill {
+                    selected:true
+                    available:!nbCard.busy && !v.birdQueue && !!v.bird.action
+                    visible:!!v.bird.action || nbCard.busy
+                    label:nbCard.busy?"Wait…":v.bird.action==="down"?"Disconnect":v.bird.status==="Sign in required"?"Sign in":"Connect"
+                    onClicked:v.runBird(v.bird.action)
+                }
+            }
+            RowLayout {
+                Rectangle { implicitWidth:8; implicitHeight:8; radius:4; color:nbCard.online?Theme.accent:Theme.muted }
+                Text {
+                    color:nbCard.online?Theme.accent:Theme.fg; font.bold:true; font.pixelSize:13
+                    text:v.birdTask==="up"?"Connecting…":v.birdTask==="down"?"Disconnecting…":v.bird.status
+                }
+                Item { Layout.fillWidth:true }
+                Text { text:nbCard.busy?"":v.bird.route||""; color:Theme.muted; font.pixelSize:12 }
+            }
+            Text {
+                Layout.fillWidth:true; wrapMode:Text.Wrap; visible:text.length>0
+                color:Theme.muted; font.pixelSize:12; textFormat:Text.PlainText
+                text:nbCard.busy?(v.birdTask==="up"?"Complete browser sign-in if prompted.":""):v.birdError||v.bird.notice||""
+            }
+        }
+    }
     FontLoader { id:icons; source:Theme.iconFontUrl }
     Rectangle {
         Layout.fillWidth:true; implicitHeight:inner.implicitHeight+36
