@@ -20,8 +20,28 @@ case "$manager" in
     ;;
   *) echo 'Unsupported login manager. Desktop sync still works.'; exit 1;;
 esac
+export_picture() {
+   python3 "$(dirname "$0")/bin/theme.py" "${1:-export-login}"
+}
 case "${1:-check}" in
  check) echo "Use enable to publish the current and future carousel images before login, or disable to revert."; exit ;;
+ match-lock)
+   if [[ -f "$shared/login-enabled" ]]; then
+     [[ -f "$dest" && ! -L "$dest" && -O "$dest" ]] || { echo 'Check existing sync setup first.'; exit 1; }
+     if [[ $manager == sddm.service ]]; then
+       [[ $(readlink "$theme/2b.jpg") == "$dest" ]] || { echo 'SDDM wallpaper link missing. Check the previous login manager configuration.'; exit 1; }
+     else
+       [[ $(kreadconfig6 "${group[@]}") == "file://$dest" ]] || { echo 'Plasma login wallpaper has changed.'; exit 1; }
+     fi
+     tmp=$(mktemp)
+     trap 'rm -f -- "$tmp"' EXIT
+     export_picture export-lock >"$tmp"
+     [[ -s "$tmp" ]] && cat "$tmp" >"$dest"
+     echo 'Login wallpaper refreshed. Carousel sync remains enabled.'
+     exit 0
+   fi
+   ;&
+
  enable)
    [[ ! -e "$dest" && ! -L "$dest" && ! -e "$backup" ]] || { echo 'Already configured or conflicting file. Check before changing.'; exit 1; }
    if [[ "$manager" == plasmalogin.service ]];then
@@ -37,7 +57,7 @@ case "${1:-check}" in
    [[ "$choice" == y || "$choice" == Y ]] || exit 0
    tmp=$(mktemp)
    trap 'rm -f -- "$tmp"' EXIT
-   python3 "$(dirname "$0")/bin/theme.py" export-login >"$tmp"
+   if [[ $1 == match-lock ]]; then export_picture export-lock >"$tmp"; else export_picture >"$tmp"; fi
    [[ -s "$tmp" && -d /usr/share/wallpapers ]] || exit 1
    sudo install -m644 -o "$UID" -g root /dev/null "$dest"
    cat "$tmp" >"$dest"
@@ -66,5 +86,5 @@ case "${1:-check}" in
    fi
    rm -f -- "$shared/login-enabled"
    sudo rm -f -- "$dest" ;;
- *) echo 'Use check, enable or disable.'; exit 1;;
+ *) echo 'Use check, match-lock, enable or disable.'; exit 1;;
 esac

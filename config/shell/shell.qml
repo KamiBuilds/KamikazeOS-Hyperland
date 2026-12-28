@@ -208,8 +208,34 @@ Scope {
             implicitHeight: 36
             WlrLayershell.namespace:"kamikaze-bar"
             color: "transparent"
+            // Overlay the desktop without resizing tiled windows on each reveal.
+            exclusiveZone: 0
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            readonly property bool pinned: root.opened && root.dashboardScreen === bar.screen
+            readonly property bool engaged: edge.hovered || imageDrop.containsDrag || pinned
+            property bool revealed: false
+            onEngagedChanged: {
+                if (engaged) {
+                    retract.stop()
+                    revealed = true
+                } else retract.restart()
+            }
+            Timer {
+                id: retract
+                interval: 430
+                onTriggered: if (!bar.engaged) bar.revealed = false
+            }
+            // Only the top three pixels receive pointer input while hidden.
+            mask: Region { width: bar.width; height: bar.revealed ? 36 : 3 }
+            Item {
+                anchors.fill: parent
+                HoverHandler { id: edge }
+            }
             Rail {
-                anchors.fill:parent
+                width: parent.width
+                height: 36
+                y: bar.revealed ? 0 : -height
+                Behavior on y { NumberAnimation { duration: 165; easing.type: Easing.OutCubic } }
                 clock:root.clock
                 battery:root.metrics.battery
                 desktop:root.desktop
@@ -219,6 +245,7 @@ Scope {
                 onMenu:root.toggle(bar.screen)
             }
             DropArea {
+                id: imageDrop
                 anchors.fill:parent
                 function pictureUrl(drop) {
                     // A linked image may carry the post URL and the actual image source.
@@ -246,6 +273,7 @@ Scope {
     }
     PanelWindow {
         id: dashboard
+        margins.top: 36
         // Looking at the dashboard must not redirect keystrokes away from the focused app.
         WlrLayershell.keyboardFocus:!visible ? WlrKeyboardFocus.None :
             root.navigating ? WlrKeyboardFocus.Exclusive :

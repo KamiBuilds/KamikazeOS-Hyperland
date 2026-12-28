@@ -21,7 +21,7 @@ bash install.sh --check
 bash install.sh --install
 ```
 
-Log out, choose **Hyprland** in the session menu and sign in. The top-right arrow opens the icon strip. Changing the wallpaper updates the shell palette and Hyprlock background. System login uses a separate image.
+Log out, choose **Hyprland** in the session menu and sign in. Move the pointer to the top edge to reveal the bar. The arrow opens the dashboard and keeps the bar visible. Dragging a picture to the top edge still reveals the save target. Changing the wallpaper updates the shell palette and Hyprlock background. Run `bash login-wallpaper.sh match-lock` to use the current Hyprlock wallpaper for system login and sync future carousel selections. This makes the images visible to all users before sign-in. Repeat to refresh, or run `bash login-wallpaper.sh disable` to undo.
 
 ## Automatic startup
 

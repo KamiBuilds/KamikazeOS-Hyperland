@@ -137,6 +137,18 @@ if __name__=="__main__":
     cmd=sys.argv[1] if len(sys.argv)>1 else "state"
     if cmd=="state":print(json.dumps(state()))
     elif cmd=="restore":print(json.dumps(restore()))
+    elif cmd=="export-lock":
+        # Use the actual installed Hyprlock selection even before the first carousel change.
+        config=(BASE/"hypr/hyprlock.conf").read_text()
+        match=re.search(r"(?m)^[ \t]*path[ \t]*=[ \t]*(.+)$",config)
+        if not match:raise SystemExit("Missing Hyprlock wallpaper path")
+        image=pathlib.Path(match[1].strip()).expanduser()
+        if image.is_symlink() or not image.is_file():
+            raise SystemExit("Choose an existing carousel wallpaper before syncing.")
+        relative=image.resolve().relative_to(BASE.resolve())
+        if not re.fullmatch(r"(wallpapers/[-a-zA-Z0-9_]+[.]jpg|wallpaper[.]png)",str(relative)):
+            raise SystemExit("Unexpected lock wallpaper location")
+        sys.stdout.buffer.write(public_jpeg(image))
     elif cmd=="export-login":
         record=read_json(shared_file(),{})
         source=record.get("source")
