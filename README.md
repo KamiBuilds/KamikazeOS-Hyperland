@@ -203,7 +203,7 @@ bash tests/test_rollback.sh
 
 ## Moving windows and launching apps
 
-Existing installation? Run `sudo dnf install rofi`, then `bash update-desktop.sh` and `hyprctl reload`. Open a fresh Kitty with **Super + Enter**. It starts centered and floating. **Super + left drag** moves any floating window, **Super + right drag** resizes, and **Super + V** switches between floating and tiled. **Super + Space** or the grid opens Rofi. The 36px top bar keeps the five workspaces, track, clock, status menu and image drop zone.
+Existing installation? Run `sudo dnf install rofi`, then `bash update-desktop.sh` and `hyprctl reload`. Open a fresh Kitty with **Super + Enter**. It starts tiled. On the Lua config, holding **Super** and pressing the left mouse button on a focused regular terminal detaches it for dragging. Release to leave it floating. SSH prompts still open floating. **Super + left drag** moves floating windows, **Super + right drag** resizes, and **Super + V** switches between floating and tiled. **Super + Space** or the grid opens Rofi. The 36px top bar keeps the five workspaces, track, clock, status menu and image drop zone.
 
 For mouse-only title bars, run `bash terminal-bar.sh` from Hyprland with hyprpm and build tools installed. This opt-in installs the official [hyprbars plugin](https://github.com/hyprwm/hyprland-plugins/tree/main/hyprbars). It runs native code in Hyprland and adds bars to other decorated windows too. Use the matching Hyprland build and headers. After compositor upgrades run `hyprpm update`. Disable with `bash terminal-bar.sh --disable`. Modifier drag works independently.
 

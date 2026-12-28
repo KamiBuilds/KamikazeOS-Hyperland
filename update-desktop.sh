@@ -42,7 +42,7 @@ for ext in lua conf; do
         printf '\n' >> "$file"
         grep -F 'kami-lab' config/hypr/hyprland.lua >> "$file"
     fi
-    for token in kami-terminal mouse:272 mouse:273 load-titlebars; do
+    for token in mouse:272 mouse:273 load-titlebars; do
         if ! grep -Fq "$token" "$file" && grep -Fq "$token" "config/hypr/hyprland.$ext"; then
             printf '\n' >> "$file"
             grep -F "$token" "config/hypr/hyprland.$ext" >> "$file"
@@ -63,5 +63,6 @@ for ext in lua conf; do
         fi
     fi
 done
+bash update-terminal.sh
 bash arcanine.sh || echo 'Sprite unavailable. Retry bash arcanine.sh later.'
 echo "Updated. Log out and back in to reload all components."
