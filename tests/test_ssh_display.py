@@ -13,6 +13,19 @@ class PrivateSSH(unittest.TestCase):
             for line in (b"kami@%s's password: ", b'Last login from %s', b'Connection to %s closed.'):
                 self.assertNotIn(addr,ssh_privacy.mask(line%addr))
         self.assertEqual(ssh_privacy.mask(b'12:03:18 SHA256:abc123'),b'12:03:18 SHA256:abc123')
+    def test_connection_options(self):
+        import subprocess
+        cmd=power.ssh_command('kami@192.0.2.1:47283')
+        self.assertIn('ConnectTimeout=8',cmd)
+        self.assertIn('ConnectionAttempts=1',cmd)
+        self.assertIn('StrictHostKeyChecking=ask',cmd)
+        self.assertEqual(power.connection_label(cmd),'Connecting on port 47283…')
+        cfg=subprocess.CompletedProcess([],0,'hostname 192.0.2.1\nport 2222\n')
+        with patch.object(subprocess,'run',return_value=cfg):
+            self.assertEqual(power.connection_label(power.ssh_command('proxy')),'Connecting on port 2222…')
+        with patch.object(subprocess,'run',side_effect=subprocess.TimeoutExpired('ssh',3)):
+            self.assertEqual(power.connection_label(power.ssh_command('proxy')),'Connecting…')
+
     def test_port(self):
         guest=dict(name='proxy',kind='lxc',status='running',vmid=100)
         with tempfile.TemporaryDirectory() as d, patch.object(power,'TARGETS',pathlib.Path(d)/'ssh.json'), patch.object(pve,'read',return_value={}), patch.object(pve,'check',return_value=dict(guests=[guest])), patch.object(prompt_ui,'ask',return_value='kami'), patch.object(ssh_hosts,'discover',return_value=(['192.0.2.1'],'live')):

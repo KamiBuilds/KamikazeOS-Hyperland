@@ -16,7 +16,23 @@ def ssh_command(host):
     host,sep,port=host.partition(':')
     identity=os.path.expanduser('~/.ssh/kami_lxc')
     opts=['-o','IdentitiesOnly=yes','-i',identity] if host.startswith('kamiops@') and os.path.isfile(identity) else []
-    return ['ssh','-o','StrictHostKeyChecking=ask']+opts+(['-p',port] if sep else [])+['--',host]
+    return ['ssh','-o','StrictHostKeyChecking=ask','-o','ConnectTimeout=8',
+            '-o','ConnectionAttempts=1']+opts+(['-p',port] if sep else [])+['--',host]
+
+def connection_label(command):
+    """Report only the port, including per-host OpenSSH overrides."""
+    if '-p' in command:
+        port=command[command.index('-p')+1]
+    else:
+        try:
+            cfg=subprocess.run(['ssh','-G',*command[1:]],capture_output=True,
+                               text=True,timeout=3)
+            match=re.search(r'^port ([0-9]{1,5})$',cfg.stdout,re.M)
+            port=match[1] if cfg.returncode==0 and match else None
+        except (OSError,subprocess.TimeoutExpired,UnicodeError):
+            port=None
+    return 'Connecting'+(' on port '+port if port else '')+'…'
+
 def actions(g):
     if g['status']=='stopped':return ['start']
     if g['status']!='running':return []
