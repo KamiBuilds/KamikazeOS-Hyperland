@@ -8,6 +8,8 @@ Rectangle {
     property bool checked
     property bool available:true
     signal toggle()
+    property bool separateSwitch:false
+    signal details()
     implicitHeight:70; radius:28; color:hover.containsMouse?Theme.border:Theme.surface
     opacity:available?1:0.55
     Behavior on color { ColorAnimation { duration:180 } }
@@ -26,5 +28,5 @@ Rectangle {
             Behavior on x { NumberAnimation { duration:200; easing.type:Easing.OutCubic } }
         }
     }
-    MouseArea { property bool keyChoice:true;  id:hover; anchors.fill:parent; enabled:r.available; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:r.toggle() }
+    MouseArea { property bool keyChoice:true;  id:hover; anchors.fill:parent; enabled:r.available; hoverEnabled:true; cursorShape:Qt.PointingHandCursor; onClicked:mouse=>{ if(r.separateSwitch && mouse && mouse.x < r.width-84)r.details(); else r.toggle() } }
 }

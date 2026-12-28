@@ -277,7 +277,7 @@ Scope {
         // Looking at the dashboard must not redirect keystrokes away from the focused app.
         WlrLayershell.keyboardFocus:!visible ? WlrKeyboardFocus.None :
             root.navigating ? WlrKeyboardFocus.Exclusive :
-            (musicCard.searching || quick.pinRequested) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            (musicCard.searching || quick.pinRequested || quick.wifiEditing) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         onVisibleChanged:{
             if(!visible){ musicCard.searching=false; navPane.cursor=null }
         }
@@ -463,6 +463,11 @@ Scope {
                         }
                         QuickControls {
                             id:quick
+                            onShowWifiForm:{
+                                navPane.cursor=null
+                                scroll.contentY=0
+                            }
+                            onWifiDone:if(root.navigating)navPane.forceActiveFocus()
                             visible:root.opened && [1,6,7].includes(root.tab); Layout.fillWidth:true; page:root.tab
                             desktopData:root.desktop; feedback:root.feedback
                             onCommand:args=>root.control(args)

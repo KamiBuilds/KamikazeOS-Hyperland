@@ -15,3 +15,4 @@ ToggleRow 1.0 ToggleRow.qml
 VolumeSlider 1.0 VolumeSlider.qml
 VpnPanel 1.0 VpnPanel.qml
 CaptureOverlay 1.0 CaptureOverlay.qml
+WifiPicker 1.0 WifiPicker.qml

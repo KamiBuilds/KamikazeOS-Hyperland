@@ -15,8 +15,20 @@ ColumnLayout {
     ToggleRow {
         visible:q.page===1; Layout.fillWidth:true; title:"Wi-Fi"
         checked:q.net.wifi; available:q.net.wifiAvailable
+        separateSwitch:checked
+        onDetails:networks.expanded=!networks.expanded
         detail:available?(q.net.ssid||(checked?"Disconnected":"Off")):"No adapter"
         onToggle:q.command(["wifi",checked?"off":"on"])
+    }
+    readonly property bool wifiEditing: networks.needsKey
+    signal showWifiForm()
+    signal wifiDone()
+    WifiPicker {
+        id:networks
+        visible:q.page===1 && q.net.wifi && q.net.wifiAvailable
+        Layout.fillWidth:true
+        onRevealForm:q.showWifiForm()
+        onFinishedEditing:q.wifiDone()
     }
     ToggleRow {
         visible:q.page===7; Layout.fillWidth:true; title:"Bluetooth"
