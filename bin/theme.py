@@ -111,7 +111,7 @@ def apply(id,wall=None,publish=True):
     if not re.fullmatch(r"(wallpapers/[-a-zA-Z0-9_]+[.]jpg|wallpaper[.]png)",str(relative)):
         raise ValueError("Unexpected wallpaper path")
     text=re.sub(r"(?m)^( *path *= *).*$",lambda m:m.group(1)+"~/.config/kamikazeos/"+str(relative),text,count=1)
-    for k,v in {"color":rgba("bg"),"outer_color":rgba("accent"),"inner_color":rgba("surface"),"font_color":rgba("fg")}.items():
+    for k,v in {"color":rgba("bg"),"outer_color":rgba("accent"),"inner_color":t["surface"][1:]+"cf","font_color":rgba("fg")}.items():
         if k=="color":
             # Wallpaper background and time label use distinct colors.
             text=re.sub(r"(?m)^(\s*color\s*=\s*)rgba\([0-9a-fA-F]+\)",lambda m:m.group(1)+"rgba("+rgba("bg")+")",text,count=1)

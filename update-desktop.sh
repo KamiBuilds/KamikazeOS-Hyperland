@@ -14,6 +14,7 @@ for file in rofi.rasi bin/load-titlebars bin/{blue,metrics,pve,power,fetch-layou
     if [[ "$file" == bin/* ]]; then src=$file; fi
     install -m "$(stat -c %a "$src")" "$src" "$base/$file"
 done
+bash update-lock.sh
 python3 "$base/bin/theme.py" seed
 # Migrate only the previous default without replacing the live palette.
 if grep -qx 'confirm_os_window_close 1' "$base/kitty/kitty.conf"; then
