@@ -47,34 +47,50 @@ def addresses(interfaces):
     return sorted(found)
 
 
+LOOKUP_ERRORS=(OSError,ValueError,TypeError,AttributeError,KeyError,http.client.HTTPException)
+
+
+def reason(exc):
+    # Only show fixed labels and numeric HTTP statuses. Keep network details private.
+    if isinstance(exc,ssl.SSLError):return "TLS error"
+    if isinstance(exc,TimeoutError):return "timeout"
+    if isinstance(exc,OSError):return "network error"
+    if isinstance(exc,ValueError) and re.fullmatch(r"HTTP [0-9]{3}",str(exc)):
+        return str(exc)
+    return "unexpected response"
+
+
 def discover(c, g):
+    lxc=g['kind']=='lxc'
+    running=g['status']=='running'
+    if running:
+        for attempt in range(2):
+            try:
+                data=get(c,g,'interfaces' if lxc else 'agent/network-get-interfaces')
+                live=addresses(data if lxc else data['result'])
+                if live:return live,'live'
+                live_reason='no usable IPv4'
+            except LOOKUP_ERRORS as exc:
+                live_reason=reason(exc)
+                if live_reason not in ('timeout','network error','HTTP 502','HTTP 503','HTTP 504'):
+                    break
+            if not attempt:
+                import time
+                time.sleep(0.35)
     try:
-        if g['kind']=='lxc':
-            config=get(c,g,'config')
-            nics=[]
-            for key, value in config.items():
-                if re.fullmatch('net[0-9]+',key):
-                    parts=dict(pair.split('=',1) for pair in value.split(',') if '=' in pair)
-                    nics.append(dict(name=parts.get('name',''),inet=parts.get('ip','')))
-        else:
-            config=get(c,g,'config')
-            nics=[]
-            for key,value in config.items():
-                if re.fullmatch('ipconfig[0-9]+',key):
-                    nics.extend(dict(inet=part[3:]) for part in value.split(',') if part.startswith('ip='))
+        config=get(c,g,'config')
+        nics=[]
+        for key,value in config.items():
+            if re.fullmatch('net[0-9]+' if lxc else 'ipconfig[0-9]+',key):
+                parts=dict(pair.split('=',1) for pair in value.split(',') if '=' in pair)
+                nics.append(dict(name=parts.get('name',''),inet=parts.get('ip','')))
         static=addresses(nics)
-    except (OSError,ValueError,TypeError,AttributeError,KeyError,http.client.HTTPException):
-        static=[]
-    if g['status']!='running':
-        return static,'configured' if static else 'offline'
-    try:
-        lxc=g['kind']=='lxc'
-        data=get(c,g,'interfaces' if lxc else 'agent/network-get-interfaces')
-        live=addresses(data if lxc else data['result'])
-        if live:return live,'live'
-    except (OSError,ValueError,TypeError,AttributeError,KeyError,http.client.HTTPException):
-        pass
-    return static,'configured' if static else 'enter address'
+        if static:return static,'configured'
+        config_reason='no static IPv4'
+    except LOOKUP_ERRORS as exc:
+        config_reason=reason(exc)
+    if not running:return [],'offline'
+    return [],f'interfaces: {live_reason} · config: {config_reason}'
 
 
 def resolve(value, saved):

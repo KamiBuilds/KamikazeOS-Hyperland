@@ -145,12 +145,12 @@ def guest_login(vmid):
         print('  Saved name does not resolve. Looking up the guest IP in Proxmox.')
     if not address or fallback:
         _,sep,port=address.partition(':')
-        ips,_=ssh_hosts.discover(c,guest)
+        ips,source=ssh_hosts.discover(c,guest)
         if len(ips)==1:
             address=ips[0]+sep+port
         else:
             if ips:print('  Multiple addresses. Enter the trusted destination privately.')
-            else:print('  No IP returned. Check the guest network in Proxmox.')
+            else:print('  No guest IPv4 · '+source)
             address=ui.hidden('Guest host or IP[:port]')
             if not address:raise ValueError('No destination selected.')
             if ':' not in address:address+=sep+port
@@ -198,7 +198,7 @@ def ssh_menu():
             if host.split('@')[-1].split(':')[0].isdigit():
                 raise ValueError('Enter a saved guest ID or a complete address.')
             command=ssh_command(host)
-            print('  Connecting…',flush=True)
+            print('  '+connection_label(command),flush=True)
             status=ssh_privacy.connect(command)
             print('  Disconnected.' if not status else '  SSH exited with status '+str(status))
         except KeyboardInterrupt:

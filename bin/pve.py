@@ -11,7 +11,7 @@ def summarize(rows):
     for r in rows:
         kind=r.get('type')
         if kind not in ('node','qemu','lxc','storage'):continue
-        d=dict(name=r.get('name') or r.get('storage') or r.get('node','?'),node=r.get('node',''),status=r.get('status','unknown'),kind=kind,vmid=r.get('vmid',''),cpu=pct(r.get('cpu'),1) if r.get('cpu')!=None else None,ram=pct(r.get('mem'),r.get('maxmem')),disk=pct(r.get('disk'),r.get('maxdisk')),uptime=int((r.get('uptime') or 0)/3600))
+        d=dict(name=r.get('name') or r.get('storage') or r.get('node','?'),node=r.get('node',''),status=r.get('status','unknown'),kind=kind,vmid=r.get('vmid',''),cpu=(100*r['cpu'] if kind=='node' else pct(r['cpu'],1)) if r.get('cpu') is not None else None,ram=pct(r.get('mem'),r.get('maxmem')),disk=pct(r.get('disk'),r.get('maxdisk')),uptime=int((r.get('uptime') or 0)/3600))
         (nodes if kind=='node' else storage if kind=='storage' else guests).append(d)
     return dict(nodes=nodes,guests=guests,storage=storage,online=sum(x['status']=='online' for x in nodes),running=sum(x['status']=='running' for x in guests),time=datetime.datetime.now().strftime('%H:%M:%S'),error='' if nodes else 'No visible nodes. Check audit permissions.')
 def fetch(c):
