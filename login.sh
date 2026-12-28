@@ -14,24 +14,42 @@ case "${1:-check}" in
  check|preview|enable) ;;
  *) echo 'Usage: bash login.sh [check|preview|enable|remove]';exit 1;;
 esac
-if [[ $manager != sddm.service ]]; then
- echo "Keeping the current display manager. For Plasma Login Manager, choose the wallpaper in System Settings → Login Screen. Image: $PWD/config/wallpapers/2b.jpg"
- exit 0
-fi
 [[ ${1:-check} == check ]] && exit 0
-if [[ $1 == preview ]];then
- tmp=$(mktemp -d);trap 'rm -rf "$tmp"' EXIT
- cp login/Afterglow/* config/wallpapers/2b.jpg "$tmp/"
- for g in sddm-greeter-qt6 sddm-greeter;do
-   if command -v "$g" >/dev/null;then "$g" --test-mode --theme "$tmp";exit;fi
- done
- echo 'SDDM preview tool unavailable';exit 1
+image=${LOGIN_WALLPAPER:-config/wallpapers/2b.jpg}
+if [[ -f $dest/.kami-installed && -z ${LOGIN_WALLPAPER:-} ]]; then image=$dest/2b.jpg; fi
+[[ -f $image && -r $image ]] || { echo "Unreadable wallpaper: $image"; exit 1; }
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cp login/Afterglow/{Main.qml,metadata.desktop} "$tmp/"
+cp -- "$image" "$tmp/2b.jpg"
+if [[ $(file -b --mime-type "$tmp/2b.jpg") != image/jpeg ]]; then
+  echo 'Choose a JPEG for LOGIN_WALLPAPER.'; exit 1
 fi
-[[ ! -e $dest && ! -e $conf ]] || { echo "Existing theme or override found. Stopping.";exit 1; }
+if [[ $1 == preview ]]; then
+  for g in sddm-greeter-qt6 sddm-greeter; do
+    if command -v "$g" >/dev/null; then "$g" --test-mode --theme "$tmp"; exit; fi
+  done
+  echo 'SDDM preview tool unavailable'; exit 1
+fi
+if [[ $manager != sddm.service ]]; then
+  echo 'This theme needs Qt 6 SDDM. Keeping your existing login manager.'
+  exit 1
+fi
+if [[ -e $dest || -e $conf ]]; then
+  [[ -f $dest/.kami-installed && -f $conf ]] && grep -qx 'Current=kamikaze-afterglow' "$conf" || {
+    echo 'Found an unmanaged theme or override. Stopping.'; exit 1
+  }
+  if [[ -L $dest/2b.jpg && -n ${LOGIN_WALLPAPER:-} ]]; then
+    echo 'Run bash login-wallpaper.sh disable before choosing a fixed image.'; exit 1
+  fi
+fi
 read -rp 'Did the preview work? Apply to all users on next login? [y/N] ' ans
 [[ $ans == y || $ans == Y ]] || exit 0
 sudo install -d "$dest" /etc/sddm.conf.d
-sudo install -m644 login/Afterglow/{Main.qml,metadata.desktop} config/wallpapers/2b.jpg "$dest/"
+sudo install -m644 "$tmp"/{Main.qml,metadata.desktop} "$dest/"
+if [[ ! -L $dest/2b.jpg ]]; then sudo install -m644 "$tmp/2b.jpg" "$dest/"; fi
 sudo touch "$dest/.kami-installed"
-printf '[Theme]\nCurrent=kamikaze-afterglow\n' | sudo tee "$conf" >/dev/null
+if [[ ! -e $conf ]]; then
+  printf '[Theme]\nCurrent=kamikaze-afterglow\n' | sudo tee "$conf" >/dev/null
+fi
 echo 'To restore the previous theme: bash login.sh remove'

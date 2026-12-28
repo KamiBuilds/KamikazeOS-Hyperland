@@ -62,6 +62,8 @@ Use F11 for Firefox’s own fullscreen. Tap **left Super** by itself to open or 
 
 ### Optional Afterglow login
 
+The left-side welcome screen includes a clock, session selector, power actions and an English on-screen keyboard. Preview with the bundled 2B image or export `LOGIN_WALLPAPER="$HOME/Wallpapers/rayquaza.jpg"` before both preview and enable to use your own JPEG. Enabling again updates the managed theme and keeps the existing wallpaper by default. Disable wallpaper sync first for a fixed image. The preview needs a Qt 6 SDDM greeter. Your display manager stays unchanged.
+
 Run `bash login.sh check` first. On Qt 6 SDDM, run `bash login.sh preview` with dummy credentials. Only enable with `bash login.sh enable` after checking the session chooser. This affects both desktops. Remove separately with `bash login.sh remove`. On Plasma Login Manager, select a background in KDE settings instead.
 
 ## What gets installed
